@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # MagicOps E2E 闭环测试脚本
-# 验证：创建脚本 → 调试 → 提交 → 自审自批拒绝（切片 31）→ 审批 → 签名 → 推送（共享密钥认证，切片 32）→ Runtime 验签加载 → 执行 → 审计
+# 验证：创建脚本 → 调试 → 提交 → 自审自批拒绝（切片 31）→ 审批 → 签名 → 推送（共享密钥认证，切片 32）→ Runtime 验签加载
+#       → Console 发布审计（切片 39）→ 执行 → 审计 → 下线（切片 38/39）→ 下线后拒绝执行
 #
 # 前置条件：
 #   1. mvn install -DskipTests 已完成
@@ -29,6 +30,33 @@ NC='\033[0m'
 pass() { echo -e "${GREEN}✅ PASS${NC}: $1"; PASS_COUNT=$((PASS_COUNT + 1)); }
 fail() { echo -e "${RED}❌ FAIL${NC}: $1"; FAIL_COUNT=$((FAIL_COUNT + 1)); }
 step() { echo -e "\n${YELLOW}====== $1 ======${NC}"; }
+
+# 统计 Console 审计第一页里、操作人为 admin 的指定事件条数（切片 39）
+audit_count() {
+    echo "$1" | python3 -c "
+import sys, json
+items = json.load(sys.stdin)['content']
+print(sum(1 for a in items if a['eventType'] == '$2' and a.get('operator') == 'admin'))" 2>/dev/null || echo 0
+}
+
+# 统计 Console 侧下线审计（details.stage=console 且原因为指定值）的条数
+deactivate_audit_count() {
+    echo "$1" | python3 -c "
+import sys, json
+items = json.load(sys.stdin)['content']
+count = 0
+for a in items:
+    if a['eventType'] != 'PACKAGE_DEACTIVATED' or a.get('operator') != 'admin':
+        continue
+    details = a.get('details')
+    try:
+        details = json.loads(details) if isinstance(details, str) else (details or {})
+    except ValueError:
+        details = {}
+    if details.get('stage') == 'console' and details.get('reason') == 'E2E 下线验证':
+        count += 1
+print(count)" 2>/dev/null || echo 0
+}
 
 cleanup() {
     echo ""
@@ -132,6 +160,12 @@ ACTIVE_STATUS=$(echo "$ACTIVE_RESP" | python3 -c "import sys,json; print(json.lo
 ACTIVE_VERSION=$(echo "$ACTIVE_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['version'])")
 if [ "$ACTIVE_STATUS" = "active" ]; then pass "Runtime loaded package: v$ACTIVE_VERSION"; else fail "Package not active: $ACTIVE_STATUS"; fi
 
+step "Step 8b: Console 侧写入签名与推送审计 (切片 39)"
+AUDIT_RESP=$(curl -s -u $AUTH "$CONSOLE_URL/api/audit?page=0&size=50")
+SIGNED_CNT=$(audit_count "$AUDIT_RESP" PACKAGE_SIGNED)
+PUSHED_CNT=$(audit_count "$AUDIT_RESP" PACKAGE_PUSHED)
+if [ "$SIGNED_CNT" -ge 1 ] && [ "$PUSHED_CNT" -ge 1 ]; then pass "Console audit has PACKAGE_SIGNED + PACKAGE_PUSHED (operator=admin)"; else fail "Console audit missing publish events: signed=$SIGNED_CNT pushed=$PUSHED_CNT"; fi
+
 step "Step 9: Runtime 脚本引用执行查询 (切片 34)"
 QUERY_RESP=$(curl -s -u runtime:runtime -X POST "$RUNTIME_URL/api/query" \
   -H "Content-Type: application/json" \
@@ -147,6 +181,22 @@ REJECT_RESP=$(curl -s -u runtime:runtime -X POST "$RUNTIME_URL/api/query" \
   -d '{"sql":"DELETE FROM patients WHERE id = 1","traceId":"e2e-trace-002"}')
 REJECT_HTTP=$(echo "$REJECT_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('error',''))")
 if echo "$REJECT_HTTP" | grep -q "scriptId"; then pass "Bare SQL request rejected (scriptId required)"; else fail "Bare SQL should be rejected, got: $REJECT_HTTP"; fi
+
+step "Step 11: Console 推送下线指令，Runtime 停用激活包 (切片 38)"
+DEACT=$(curl -s -u $AUTH -X POST "$CONSOLE_URL/api/scripts/deactivate" \
+  -H "Content-Type: application/json" -d '{"reason":"E2E 下线验证"}')
+DEACT_ST=$(echo "$DEACT" | python3 -c "import sys,json; print(json.load(sys.stdin).get('status',''))" 2>/dev/null || echo "")
+if [ "$DEACT_ST" = "deactivated" ]; then pass "Console deactivate pushed, Runtime accepted"; else fail "Deactivate failed: $DEACT"; fi
+
+step "Step 12: Console 侧写下线审计 (切片 39)"
+DEACT_AUDIT_CNT=$(deactivate_audit_count "$(curl -s -u $AUTH "$CONSOLE_URL/api/audit?page=0&size=50")")
+if [ "$DEACT_AUDIT_CNT" -ge 1 ]; then pass "Console audit has PACKAGE_DEACTIVATED (operator=admin, stage=console)"; else fail "Console audit missing PACKAGE_DEACTIVATED: count=$DEACT_AUDIT_CNT"; fi
+
+step "Step 13: 下线后脚本引用执行被拒绝 (切片 38)"
+QR3=$(curl -s -u runtime:runtime -X POST "$RUNTIME_URL/api/query" \
+  -H "Content-Type: application/json" -d "{\"scriptId\":\"$SCRIPT_ID\",\"traceId\":\"e2e-trace-003\"}")
+QR3_ERR=$(echo "$QR3" | python3 -c "import sys,json; print(json.load(sys.stdin).get('error',''))" 2>/dev/null || echo "")
+if echo "$QR3_ERR" | grep -q "没有已激活"; then pass "Query rejected after deactivate"; else fail "Query should be rejected after deactivate: $QR3"; fi
 
 # 总结
 echo ""

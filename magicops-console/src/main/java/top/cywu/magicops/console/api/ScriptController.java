@@ -9,6 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import top.cywu.magicops.audit.model.AuditEventType;
+import top.cywu.magicops.audit.model.AuditRecord;
+import top.cywu.magicops.audit.service.AuditService;
 import top.cywu.magicops.core.model.Permissions;
 import top.cywu.magicops.console.dto.*;
 import top.cywu.magicops.console.entity.ApprovalEntity;
@@ -34,6 +37,7 @@ public class ScriptController {
     private final ScriptRepository scriptRepository;
     private final PackageBuildService packageBuildService;
     private final PushService pushService;
+    private final AuditService auditService;
     private final ObjectMapper objectMapper;
 
     @Value("${magicops.runtime.url:http://localhost:8081}")
@@ -42,11 +46,13 @@ public class ScriptController {
     public ScriptController(ScriptLifecycleService lifecycleService,
                             ScriptRepository scriptRepository,
                             PackageBuildService packageBuildService,
-                            PushService pushService) {
+                            PushService pushService,
+                            AuditService auditService) {
         this.lifecycleService = lifecycleService;
         this.scriptRepository = scriptRepository;
         this.packageBuildService = packageBuildService;
         this.pushService = pushService;
+        this.auditService = auditService;
         this.objectMapper = new ObjectMapper()
                 .registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -118,22 +124,44 @@ public class ScriptController {
             List<Number> scriptIdNumbers = (List<Number>) request.get("scriptIds");
             List<Long> scriptIds = scriptIdNumbers.stream().map(Number::longValue).toList();
             String environment = (String) request.getOrDefault("environment", "development");
+            String operator = CurrentActor.username();
 
-            PublishPackage pkg = packageBuildService.buildAndSign(scriptIds, environment, CurrentActor.username());
+            PublishPackage pkg = packageBuildService.buildAndSign(scriptIds, environment, operator);
+
+            // 切片 39：签名完成即落关键审计，写入失败则阻断，不向 Runtime 推送
+            auditService.write(AuditRecord.critical(
+                    AuditEventType.PACKAGE_SIGNED, "PublishPackage", pkg.manifest().packageVersion(),
+                    operator, Map.of(
+                            "environment", environment,
+                            "keyId", pkg.manifest().keyId(),
+                            "scriptIds", scriptIds,
+                            "scriptCount", pkg.manifest().scripts().size())));
+
             String packageJson = objectMapper.writeValueAsString(pkg.toMap());
             boolean pushed = pushService.push(runtimeUrl, packageJson);
 
-            if (pushed) {
-                return ResponseEntity.ok(Map.of(
-                        "status", "published",
-                        "scriptIds", scriptIds,
-                        "environment", environment,
-                        "runtimeUrl", runtimeUrl));
-            } else {
+            if (!pushed) {
                 return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
                         "status", "push_failed",
                         "runtimeUrl", runtimeUrl));
             }
+
+            auditService.write(AuditRecord.critical(
+                    AuditEventType.PACKAGE_PUSHED, "PublishPackage", pkg.manifest().packageVersion(),
+                    operator, Map.of(
+                            "environment", environment,
+                            "scriptIds", scriptIds,
+                            "runtimeUrl", runtimeUrl)));
+
+            return ResponseEntity.ok(Map.of(
+                    "status", "published",
+                    "scriptIds", scriptIds,
+                    "environment", environment,
+                    "runtimeUrl", runtimeUrl));
+        } catch (IllegalArgumentException e) {
+            // 与全局异常处理一致：引用的脚本或版本不存在
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                    "status", "error", "message", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
                     "status", "error", "message", e.getMessage()));
@@ -149,11 +177,19 @@ public class ScriptController {
     public ResponseEntity<Map<String, Object>> deactivate(@RequestBody Map<String, Object> request) {
         try {
             String operator = CurrentActor.username();
-            String reason = (String) request.getOrDefault("reason", "未提供");
+            String reason = request.get("reason") != null ? (String) request.get("reason") : "未提供";
 
             boolean deactivated = pushService.deactivate(runtimeUrl, operator, reason);
 
             if (deactivated) {
+                // 切片 39：Console 不知道被下线的包版本，实体记为 active；stage 用于与 Runtime 侧记录区分
+                auditService.write(AuditRecord.critical(
+                        AuditEventType.PACKAGE_DEACTIVATED, "PublishPackage", "active",
+                        operator, Map.of(
+                                "reason", reason,
+                                "runtimeUrl", runtimeUrl,
+                                "stage", "console")));
+
                 return ResponseEntity.ok(Map.of(
                         "status", "deactivated",
                         "operator", operator,
