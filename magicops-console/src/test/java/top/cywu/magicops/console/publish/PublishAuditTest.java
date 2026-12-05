@@ -67,6 +67,8 @@ class PublishAuditTest {
     private static final List<String> receivedPackages = new CopyOnWriteArrayList<>();
     private static final List<String> receivedDeactivations = new CopyOnWriteArrayList<>();
     private static HttpServer runtime;
+    /** 下线原因的唯一序号，见 {@link #uniqueReason(String)}。 */
+    private static final AtomicInteger reasonSequence = new AtomicInteger();
 
     // 在类加载时启动桩，保证 Spring 解析 magicops.runtime.url 时端口已就绪
     static {
@@ -165,7 +167,7 @@ class PublishAuditTest {
 
     @Test
     void deactivateAcceptedByRuntime_recordsOperatorAndReason() throws Exception {
-        String reason = "审计测试下线-" + System.nanoTime();
+        String reason = uniqueReason("审计测试下线");
 
         mockMvc.perform(deactivateAsAdmin(reason))
                 .andExpect(status().isOk());
@@ -183,7 +185,7 @@ class PublishAuditTest {
 
     @Test
     void deactivateRejectedByRuntime_recordsNothing() throws Exception {
-        String reason = "被拒的下线-" + System.nanoTime();
+        String reason = uniqueReason("被拒的下线");
         deactivateStatus.set(401);
 
         MvcResult result = mockMvc.perform(deactivateAsAdmin(reason))
@@ -214,6 +216,15 @@ class PublishAuditTest {
     }
 
     // ---------- helpers ----------
+
+    /**
+     * 生成唯一的下线原因。不用 {@code System.nanoTime()}：它是开机以来的纳秒数，可能恰好是 11 位数字，
+     * 会被 {@link top.cywu.magicops.audit.masking.AuditMaskingService} 当作手机号打码，
+     * 落库后的 reason 就与发送的不一致，用例随即失败（CI runner 开机 10 到 100 秒之间时必然触发）。
+     */
+    private static String uniqueReason(String prefix) {
+        return prefix + "-" + reasonSequence.incrementAndGet();
+    }
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder publishAsAdmin(long scriptId) {
         return post("/api/scripts/publish")

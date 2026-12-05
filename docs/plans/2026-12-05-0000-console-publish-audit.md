@@ -66,6 +66,10 @@
 - 无头 Chrome 实测：Portal 正常；控制台用真实表单登录后，审批管理、审计查询、用户管理、密钥管理、发布历史五个页面均能打开，审计查询页显示出发布包审计记录，诊断中心终端正常渲染，全程无控制台报错和失败请求。
 - 未执行 Docker E2E（本机 Docker 守护进程未运行）。
 
+后续修复（2026-12-05）：
+
+- PR #1 合并后，`main` 上的一次 CI 运行中 `PublishAuditTest.deactivateAcceptedByRuntime_recordsOperatorAndReason` 偶发失败。用例用 `System.nanoTime()` 生成唯一的下线原因，值为 11 位数字时被 `AuditMaskingService` 当作手机号打码，按原值查不到记录。唯一原因改为类内自增序号；修复后该类连跑 8 次通过，全量 335 例通过。详见 `docs/logs/2026/12-05.md`。
+
 验证中发现、未在本切片处理（已登记 backlog）：
 
 - 发布流程不写 `publish_packages` 表，“发布历史”页始终为空。

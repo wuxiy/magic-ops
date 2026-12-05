@@ -16,11 +16,17 @@
 
 **切片 39（2026-12-05）**：Console 侧发布与下线写入 `PACKAGE_SIGNED`、`PACKAGE_PUSHED`、`PACKAGE_DEACTIVATED` 关键审计；发布不存在的脚本返回 404；两个前端 `npm audit` 清零。
 
-**切片 40（2026-12-05）**：`prod` 下 `DB_PASSWORD`（Console、Runtime）和 `RUNTIME_PASSWORD` 缺失时在连接数据库之前启动失败；CI 增加 gitleaks 密钥扫描（工作流未在 GitHub Actions 上实际运行）。
+**切片 40（2026-12-05）**：`prod` 下 `DB_PASSWORD`（Console、Runtime）和 `RUNTIME_PASSWORD` 缺失时在连接数据库之前启动失败；CI 增加 gitleaks 密钥扫描（已在 GitHub Actions 上运行通过）。
 
 **测试**：335 个单元测试全部通过（2026-12-05 切片 40 复核）。
 
 ## 最近完整验证
+
+2026-12-05：切片 39 测试偶发失败修复，工作流首次在 GitHub Actions 上运行
+
+- PR #1（切片 39、切片 40、文档）在 GitHub Actions 上：`build-test` 335 例通过；`secret-scan` 通过，日志确认加载了 `.gitleaks.toml`、扫描了 3 个提交、0 告警。以快进方式合并到 `main`（`e6f28563`）。
+- 合并后 `main` 上的一次运行：`secret-scan` 通过，`build-test` 失败于 `PublishAuditTest.deactivateAcceptedByRuntime_recordsOperatorAndReason`。原因是该用例用 `System.nanoTime()` 生成下线原因，值为 11 位数字时被审计脱敏当作手机号打码，按原值查不到记录。本地把值换成 11 位数后得到相同的失败。
+- 修复（唯一原因改为类内自增序号）后：`PublishAuditTest` 连跑 8 次通过，`mvn -o install` 335 例通过（0 失败，12 模块全绿）。修复提交合并后 `main` 上的 CI 结果以 GitHub 为准。
 
 2026-12-05：切片 40 生产凭据必填校验与 CI 密钥扫描
 
@@ -30,7 +36,7 @@
 - H2 E2E 闭环 16 步全部通过。
 - `docker compose config`：占位值通过；用空的 `--env-file` 且不提供 `DB_PASSWORD` 时三处均报必填错误。未执行 Docker Compose 启动和 Docker E2E（本机 Docker 守护进程未运行）。
 - gitleaks 8.30.1：待提交内容 0 告警；5 个未登记凭据负例全部报出；模拟单次提交包含全部改动时 0 告警，多提交 push 中的凭据被报出，只删除凭据的提交不误报。
-- CI 工作流通过 actionlint 1.7.12 检查。**没有在 GitHub Actions 上实际运行**，首次 push 后需确认 `build-test` 和 `secret-scan` 都通过。
+- CI 工作流通过 actionlint 1.7.12 检查，随后在 PR #1 上实际运行：`build-test` 和 `secret-scan` 均通过（见上一条）。
 
 2026-12-05：切片 39 Console 发布与下线审计、发布接口错误码、前端依赖
 
