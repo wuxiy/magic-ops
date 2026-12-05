@@ -2,7 +2,7 @@
 
 ## 状态
 
-进行中。切片 30（2026-08-07）、切片 31（2026-08-08）、切片 32（2026-08-08）、切片 33（2026-08-09）、切片 34（2026-08-09）已获人工确认并实现，见各切片关闭记录。依据 `docs/analysis/2026-08-07-production-readiness-gap-analysis.md` 的 P0 清单整理。
+进行中。切片 30（2026-08-07）、切片 31（2026-08-08）、切片 32（2026-08-08）、切片 33（2026-08-09）、切片 34（2026-08-09）已获人工确认并实现，见各切片关闭记录。切片 35、36、37、38 于 2026-08-09 关闭，见下方补充的切片记录。尚未完成：达梦方言抽样验证（上线硬阻断，见 `docs/analysis/2026-08-07-production-readiness-gap-analysis.md` 第二次复核）。本计划依据该差距分析的 P0 清单整理。
 
 ## 目标
 
@@ -19,7 +19,7 @@
 - 数据修复执行纳入事务，超过影响行数上限即回滚。
 - prod profile 下禁止自动生成临时签名密钥，启动即失败（fail-fast）。
 - Runtime 与 Console 共享 PostgreSQL 作为目标同步通道（接受当前部署拓扑耦合，记录在架构文档）。
-- 【待确认】双轨路径处置采用方向 A：magic-editor 仅用于调试，生产执行必须走发布链路（详见切片 34）。
+- 双轨路径处置采用方向 A：magic-editor 仅用于调试，生产执行必须走发布链路（切片 34 已于 2026-08-09 获人工确认）。
 
 ## 实施切片
 
@@ -116,12 +116,12 @@
 
 关闭记录：
 
-- 实现原则：优先复用开源/标准组件，不自研。密钥持久化用 JDK 标准 `java.security.KeyStore`（JKS/PKCS12），推送认证用 Spring Security 过滤器链标准扩展点（`OncePerRequestFilter`），fail-fast 用 Spring Boot 配置占位符（`${VAR:?}`）与 Bean 初始化异常，未新增任何第三方依赖。
+- 实现原则：优先复用开源/标准组件，不自研。密钥持久化用 JDK 标准 `java.security.KeyStore`（JKS/PKCS12），推送认证用 Spring Security 过滤器链标准扩展点（`OncePerRequestFilter`），fail-fast 用 Spring Boot 配置占位符（`${VAR:?}`）与 Bean 初始化异常（占位符写法经切片 40 核实不生效，已改为代码校验，见下方更正），未新增任何第三方依赖。
 - `KeyProvider` 重构为配置驱动（`@Autowired` 构造器注入）：按 KeyStore（`magicops.sign.keystore.path/password/type`）→ 环境变量（`MAGICOPS_PRIVATE_KEY/PUBLIC_KEY`）→ 临时密钥（仅 `magicops.sign.allow-ephemeral-keys=true`）顺序装配；两应用 prod 配置均置 `allow-ephemeral-keys: false`，缺密钥时抛 `IllegalStateException` 启动终止并给出两种修复路径。KeyStore 模式下全部别名进入信任集（`isTrustedKeyId`），支持轮换过渡期。
 - `KeyStoreKeyProvider` 增加类型参数（JKS/PKCS12，默认 JKS），作为 `KeyProvider` 的持久化装配实现。
 - 新增 `PushSecretAuthenticationFilter`（Runtime SecurityFilterChain，置于 `UsernamePasswordAuthenticationFilter` 之前），仅拦截 `POST /api/packages`：配置了共享密钥则强制 `X-MagicOps-Push-Secret` 头匹配，缺失/不匹配返回 401；未配置密钥且 prod profile 时 fail-closed 返回 401；非 prod 放行并告警。请求头与路径常量收敛到 core 模块 `PushProtocol`，Console/Runtime 共享，无跨应用模块依赖。
 - `PushService` 注入 `magicops.runtime.push-secret`（环境变量 `MAGICOPS_RUNTIME_SHARED_SECRET`），非空时推送携带共享密钥头。
-- Runtime prod 凭据外置：`spring.security.user.password` 改为 `${RUNTIME_PASSWORD:?...}` fail-fast 占位符。
+- Runtime prod 凭据外置：`spring.security.user.password` 改为 `${RUNTIME_PASSWORD:?...}` fail-fast 占位符。（2026-12-05 更正：Spring Framework 6.1 不支持 `${VAR:?提示}` 必填写法，冒号后内容被当作默认值，这一项的 fail-fast 实际不生效。已由切片 40 改为 `ProdRequiredSecrets` 代码校验，见 `docs/plans/2026-12-05-0001-prod-secrets-fail-fast-and-ci-secret-scan.md`。）
 - 凭据出库：根 `docker-compose.yml` 全部硬编码密码改为 `${VAR:?}` 必填引用（DB、管理员、Runtime、签名密钥、推送密钥），清理无人消费的 `CONSOLE_ADMIN_PASSWORD`；新增根 `.env.example` 与 `deploy/.env.example` 模板；`deploy/.env`（含真实密码）本就不在 git 跟踪内（`.gitignore` 覆盖 `.env`），保留本地不再入库。
 - 验证：全量 `mvn test` 277 例通过（0 失败），较切片 31 新增 24 例：`KeyProviderTest` 10 例（fail-fast、环境变量密钥、JDK keytool 生成的 JKS 多 keyId 装配/覆盖/回退/错误密码）、`PushSecretAuthenticationFilterTest` 7 例、`PackageReceiveAuthIntegrationTest` 4 例（真实过滤器链 401/放行）、`PushServiceTest` 3 例（JDK HttpServer 捕获请求头）；`KeyRotationServiceTest` 7 例不受影响仍通过。prod fail-fast 以真实 jar 启动验证（EXIT=1，日志出现"签名密钥缺失"指引）。E2E 更新为携带共享密钥推送并新增未认证推送 401 负例（Step 5c），12 步全部通过。`docker compose config` 语法校验通过，且缺失必填密钥时报错带中文指引。
 - 遗留事项：达梦/prod 拓扑下 KeyStore 文件挂载路径的部署演练随切片 33/34 Docker E2E 覆盖。
@@ -189,6 +189,30 @@
 - 遗留事项：magic-editor 与生产执行路径边界的入口提示/文档（UI 侧）后续 P1 跟进；Docker Compose E2E on PostgreSQL 仍待执行（切片 33 遗留）。
 
 
+
+### 切片 35：可观测与 CI（已关闭，2026-08-09）
+
+不在原计划的切片清单内，是依据差距分析追加的运营支撑能力。
+
+关闭记录（证据见 `docs/testing/known-good-baselines.md`“切片 35 可观测 + CI”）：
+
+- Console 与 Runtime 接入 actuator 和 micrometer-registry-prometheus（`/actuator/health`、`/actuator/prometheus`、`/actuator/metrics`）；logback 结构化日志带 traceId MDC；Console 补 TraceIdFilter 与 RateLimitFilter。
+- GitHub Actions CI：push 和 PR 触发 `mvn -B test`。
+
+### 切片 36：业务数据源管理 API（已关闭，2026-08-09）
+
+- `DataSourceController` 提供数据源 CRUD（`datasource:manage` 权限），驱动类按 `jdbcUrl` 推断。
+- Runtime 的 `DataSourceSyncService` 在启动和每 60 秒从 `data_sources` 表同步启用的数据源，`password_ref` 按环境变量解析，不落明文。
+
+### 切片 37：只读灰度本体（已关闭，2026-08-09）
+
+- 发布包声明脚本的目标数据源与数据源权限（`datasourcePermissions`、`scriptDatasource`，随包签名）；`ScriptVersionEntity` 增 `datasource` 列（V11 迁移）。
+- Query 与 Repair 按脚本声明的数据源路由，校验数据源在授权范围内、表在该数据源的授权表清单内。
+
+### 切片 38：治理弱点收紧与 Console 下线发送端（已关闭，2026-08-09）
+
+- 第二次复核发现的 5 项 fail-open 治理弱点收紧为 fail-closed 或常量时间比较：`datasourcePermissions` 缺失、未声明数据源回退 `default`、提交人与审批人分离的 null 守卫、绕过路由的 `executeQuery` 重载、共享密钥明文比较。
+- Console 补齐下线发送端：`PushService.deactivate()` 携带共享密钥推送到 `/api/packages/deactivate`，`ScriptController` 新增 `POST /api/scripts/deactivate`（`script:publish` 权限）。
 
 ## 验证策略
 

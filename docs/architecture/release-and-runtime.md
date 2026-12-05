@@ -138,7 +138,7 @@ Runtime 执行端点（`/api/query`、`/api/repair/*`、`/api/adapter/execute`�
 
 ## 回滚与下线
 
-下线（切片 33-d）：Console 向 `POST /api/packages/deactivate` 推送下线指令（受共享密钥认证保护）。Runtime 将 ACTIVE 行置 INACTIVE、清空激活缓存、落 `PACKAGE_DEACTIVATED` 关键审计。下线后 `getActivePackage()` 返回 null，查询/修复/适配端点据此拒绝执行（"没有已激活的发布包"）。下线后重新上线走发布链路：重新推送已签名发布包经 `verifyAndActivate` 验签激活。
+下线（切片 33-d）：Console 向 `POST /api/packages/deactivate` 推送下线指令（受共享密钥认证保护）。Runtime 将 ACTIVE 行置 INACTIVE、清空激活缓存、落 `PACKAGE_DEACTIVATED` 关键审计。下线后 `getActivePackage()` 返回 null，查询/修复/适配端点据此拒绝执行（"没有已激活的发布包"）。下线后重新上线走发布链路：重新推送已签名发布包经 `verifyAndActivate` 验签激活。Console 在 Runtime 接受下线后写 `PACKAGE_DEACTIVATED` 关键审计（切片 39）。
 
 回滚必须表现为一次已签名发布动作。
 

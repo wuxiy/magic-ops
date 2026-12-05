@@ -2,7 +2,7 @@
 
 ## 状态
 
-已设计，待实现（V1.5）。
+核心链路已实现，默认运行在模拟态（V1.5）。真实 Tunnel 联调与诊断持久化尚未完成，见 `docs/analysis/2026-08-07-production-readiness-gap-analysis.md` 第二次复核。
 
 ## 架构概览
 

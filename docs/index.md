@@ -11,8 +11,8 @@
 ## 路由职责
 
 - `docs/index.md` 负责导航和目录职责说明。
-- `AGENTS.md` 负责 AI/Agent 工作规则和执行预期。
-- `docs/context/` 负责必读上下文和事实源优先级。
+- `AGENTS.md` 是 AI 根入口，负责项目简介、常用命令、硬约束和阅读路由。
+- `docs/context/` 负责必读上下文、事实源优先级和 AI 工作规则。
 - `docs/design/` 与 `docs/architecture/` 负责稳定项目吸引子。
 
 ## 优先阅读
@@ -21,7 +21,9 @@
 |---|---|---|
 | 理解 AI 必读上下文和当前项目状态 | `docs/context/README.md` | `docs/context/project-context.md`, `docs/context/ai-autonomy-policy.md`, `docs/context/codebase-map.md` |
 | 理解事实源优先级 | `docs/context/source-of-truth-and-precedence.md` | 相关需求、设计或架构 owner doc |
-| 理解默认工作流 | `docs/process/application-development-workflow.md` | `AGENTS.md` |
+| 理解默认工作流 | `docs/process/application-development-workflow.md` | `docs/context/ai-working-rules.md` |
+| 接任务前判断任务类型和 owner doc | `docs/context/ai-working-rules.md` | 相关需求、设计或架构 owner doc |
+| 查常用命令和硬约束 | `AGENTS.md` | `docs/context/project-context.md` |
 | 选择下一项工作 | `docs/backlog/README.md` | 当前需求和 owner docs |
 | 理解项目目标和产品形态 | `docs/architecture/project-vision.md` | `docs/design/app-overview.md` |
 | 理解第一阶段范围 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/decisions/0001-first-stage-scope-and-runtime-release.md` |
@@ -42,7 +44,7 @@
 
 ## 目录职责
 
-- `docs/context/` - AI 必读上下文、事实源优先级和项目约定。
+- `docs/context/` - AI 必读上下文、事实源优先级、项目约定和 AI 工作规则。
 - `docs/backlog/` - 候选工作、AI 可接任务和路线图进度。
 - `docs/process/` - 轻量开发工作流。
 - `docs/input/` - 原始材料和初始决策。

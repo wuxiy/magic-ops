@@ -2,7 +2,13 @@
 
 ## 状态
 
-Closed。所有切片已完成并通过验证。
+部分关闭（2026-12-05 按代码核对）。
+
+- 切片 18、19 已完成。Docker Compose E2E 和审计持久化于 2026-08-09 在第五阶段验证通过，见 `docs/testing/known-good-baselines.md`。`magicops-examples` 是示例应用，没有测试。
+- 切片 20、21 部分完成：会话、命令模板、REST API、WebSocket 和输出脱敏可用；诊断没有接入 `AuditService`，三张诊断表没有运行时写入，会话清理没有调度，“所有诊断操作有审计记录”未达成。
+- 切片 22 未完成：达梦真实验证没有执行，仓库里只有 `docker/docker-compose.dm.yml`。
+
+未完成部分在 `docs/backlog/README.md` 跟踪。
 
 ## 目标
 

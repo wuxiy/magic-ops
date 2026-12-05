@@ -24,16 +24,6 @@
 - 用户管理；
 - 环境特定策略存储。
 
-### magicops-spring-boot-starter
-
-职责：
-
-- 自动配置 Runtime；
-- 注册动态 API；
-- 加载平台配置；
-- 注册 security、audit、SQL Guard、Crypto 和 HTTP 模块；
-- 强制生产只读模式。
-
 ### magicops-console
 
 职责：
@@ -45,7 +35,7 @@
 - 审批流程；
 - 签名和在线推送；
 - 审计查询；
-- 未来诊断中心入口。
+- 诊断中心入口（`frontend-diagnosis`，路径 `/diagnosis/`）。
 
 ### magicops-runtime
 
@@ -139,13 +129,33 @@
 
 脚本不得调用任意 URL。
 
-### 暂缓模块
+### magicops-diagnosis
+
+职责：
+
+- Arthas 诊断会话管理；
+- 命令模板注册与校验，命令按风险分级控制；
+- Arthas Tunnel 通信（`magicops.diagnosis.tunnel.enabled=false` 时模拟降级）；
+- WebSocket 实时输出；
+- 诊断输出脱敏。
+
+禁止：
+
+- 自由执行模板之外的任意 Arthas 命令；
+- 未经审批执行可能修改 JVM 状态的命令；
+- 未脱敏就存储或展示诊断输出；
+- 把 Tunnel Server 暴露到公网；
+- 把诊断混入 Runtime 执行路径。
+
+详细设计见 `docs/architecture/diagnosis-design.md`。
+
+## 暂缓模块
 
 | 模块 | 阶段 |
 |---|---|
 | magicops-redis | 后续 |
 | magicops-mq | 后续 |
-| magicops-diagnosis | 第二阶段 |
+| magicops-spring-boot-starter | 未创建：两个应用当前直接依赖 `magic-api-spring-boot-starter` |
 
 ## Runtime 拦截器形态
 

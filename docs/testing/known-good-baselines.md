@@ -14,9 +14,42 @@
 
 **第五阶段（切片 30-35）**：SQL Guard 解析器化与数据修复事务化强制、身份与追责、密钥与凭据固化、Runtime 闭环（激活包持久化与启动重载、Runtime 审计持久化、HttpTarget 从 DB 同步、发布下线端点）、执行语义对齐（脚本引用模式，拒绝裸 SQL/裸目标调用）、可观测（actuator+Prometheus+结构化日志+Console 限流/traceId）+ CI；业务数据源管理 API + Runtime 数据源同步（只读灰度前置）；只读灰度本体（发布包声明目标数据源 + Query/Repair 按声明路由）。
 
-**测试**：306 个单元测试全部通过（2026-08-09 切片 38 关闭复核）。
+**切片 39（2026-12-05）**：Console 侧发布与下线写入 `PACKAGE_SIGNED`、`PACKAGE_PUSHED`、`PACKAGE_DEACTIVATED` 关键审计；发布不存在的脚本返回 404；两个前端 `npm audit` 清零。
+
+**切片 40（2026-12-05）**：`prod` 下 `DB_PASSWORD`（Console、Runtime）和 `RUNTIME_PASSWORD` 缺失时在连接数据库之前启动失败；CI 增加 gitleaks 密钥扫描（工作流未在 GitHub Actions 上实际运行）。
+
+**测试**：335 个单元测试全部通过（2026-12-05 切片 40 复核）。
 
 ## 最近完整验证
+
+2026-12-05：切片 40 生产凭据必填校验与 CI 密钥扫描
+
+- `mvn -o install`：335 例通过（0 失败，12 模块全绿），较切片 39 基线 315 新增 20 例（`ProdRequiredSecretsTest`：Console 9 例、Runtime 11 例）。
+- 真实 JAR、`prod` profile、一次性 PostgreSQL 17：`DB_PASSWORD` 或 `RUNTIME_PASSWORD` 缺失时 Console、Runtime 均在连接数据库之前退出（退出码 1，消息指明变量名）；变量齐全时正常启动；Runtime 对仓库中公开的 `?…` 字符串返回 401。
+- 修改前对照：Console 不设 `DB_PASSWORD` 可用内置默认密码启动；Runtime 不设 `RUNTIME_PASSWORD` 时以公开字符串作密码返回 200。
+- H2 E2E 闭环 16 步全部通过。
+- `docker compose config`：占位值通过；用空的 `--env-file` 且不提供 `DB_PASSWORD` 时三处均报必填错误。未执行 Docker Compose 启动和 Docker E2E（本机 Docker 守护进程未运行）。
+- gitleaks 8.30.1：待提交内容 0 告警；5 个未登记凭据负例全部报出；模拟单次提交包含全部改动时 0 告警，多提交 push 中的凭据被报出，只删除凭据的提交不误报。
+- CI 工作流通过 actionlint 1.7.12 检查。**没有在 GitHub Actions 上实际运行**，首次 push 后需确认 `build-test` 和 `secret-scan` 都通过。
+
+2026-12-05：切片 39 Console 发布与下线审计、发布接口错误码、前端依赖
+
+- `mvn test`：315 例通过（0 失败，12 模块全绿），较切片 38 基线 306 新增 9 例（`PublishAuditTest` 6 例、`ScriptControllerPublishTest` 3 例）。
+- H2 E2E 闭环 16 步全部通过（新增发布审计断言、下线、下线审计、下线后拒绝执行）。
+- 发布不存在的脚本返回 404；README“走通一次发布链路”的命令照抄重跑，输出不变。
+- Console 审计新增 `PACKAGE_SIGNED`、`PACKAGE_PUSHED`、`PACKAGE_DEACTIVATED`，均为关键审计。
+- 两个前端 `npm audit` 为 0（`vue-tsc` 升至 3.3.14，vite 6.4.6，vue 3.5.47，axios 1.22.0）；`npm ci && npm run build` 通过。
+- 无头 Chrome 实测控制台五个页面、Portal 和诊断中心：登录、路由、表格加载正常，无控制台报错。
+- 未执行：Docker Compose 启动和 Docker E2E（本机 Docker 守护进程未运行）。
+
+2026-12-05：README 审核复核（纯文档变更后的重跑）
+
+- `mvn test`：306 例通过（0 失败，12 模块全绿），与切片 38 基线一致。
+- 前端：两个 Vue 工程各执行 `npm ci && npm run build` 通过；`mvn package -DskipTests` 通过，Portal、管理控制台、诊断中心三个入口均进入 Console JAR。
+- H2 E2E 闭环 12 步全部通过。
+- 本地发布链路（Console 与 Runtime 共用签名密钥和推送密钥）：按 `README.md`“本地开发模式”和“走通一次发布链路”的命令块顺序照抄执行，创建、提交、自审自批 403、审批、签名推送、Runtime 激活、`scriptId` 执行、裸 SQL 400、下线、下线后拒绝执行均符合预期。
+- 实测确认的行为：不设置共享密钥时，两个进程各自生成临时密钥，发布接口返回 502（`push_failed`），Runtime 的拒绝原因是验签失败。
+- 未执行：Docker Compose 启动和 Docker E2E（本机 Docker 守护进程未运行）。根 `docker-compose.yml` 只以占位值通过了 `docker compose config` 校验。
 
 2026-08-09：切片 38 Console 下线发送端
 
@@ -151,6 +184,5 @@
 
 ## 待验证
 
-- magic-api fork 代码整合（javax → jakarta 迁移，切片 16）；
 - Docker Compose E2E on PostgreSQL 已通过（2026-08-09，15 步：含激活包重启重载、审计持久化、脚本引用执行、裸 SQL 拒绝）；
 - 达梦数据库真实环境验证。

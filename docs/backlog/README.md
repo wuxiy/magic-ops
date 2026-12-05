@@ -6,15 +6,33 @@
 
 ## 工作项
 
+开放项于 2026-12-05 按 `docs/analysis/2026-08-07-production-readiness-gap-analysis.md` 第二次复核和各计划的遗留事项重新整理。开放项都没有经过人工确认，目前没有 `ready` 工作项。
+
 | 优先级 | 工作项 | 需求 | Owner Doc | 计划 | 状态 | AI 自主性 | 阻塞 | 最近检查 |
 |---|---|---|---|---|---|---|---|---|
-| P0 | 搭建 MagicOps 单仓库 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/system-baseline.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | needs-implementation | plan-first | 构建和验证命令尚未建立 | 2026-07-09 |
-| P0 | 定义脚本生命周期模型 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/design/flow-overview.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | needs-implementation | plan-first | 依赖脚手架 | 2026-07-09 |
-| P0 | 定义发布包与 Runtime 验签契约 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/release-and-runtime.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | needs-implementation | ask-first | 发布/签名属于保护区 | 2026-07-09 |
-| P1 | 动态查询 API 第一切片 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/design/feature-inventory.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | idea | plan-first | 依赖脚手架和生命周期 | 2026-07-09 |
-| P1 | 受控数据修复第一切片 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/design/flow-overview.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | idea | ask-first | 依赖 SQL Guard 与审计 | 2026-07-09 |
-| P1 | HTTP 接口适配第一切片 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/module-boundaries.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | idea | plan-first | 依赖 HTTP target 模型 | 2026-07-09 |
-| P2 | Arthas 诊断中心调研 | 第二阶段需求 TBD | `docs/architecture/system-baseline.md` | optional | idea | research-only | 第二阶段范围 | 2026-07-09 |
+| P0 | 达梦方言抽样验证（JSQLParser、`active_packages` TEXT、`data_sources` 同步） | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/security-and-governance.md` | `docs/plans/2026-08-07-0000-fifth-stage-production-gate.md` | blocked | ask-first | 需要真实达梦环境和目标业务库授权 | 2026-12-05 |
+| P1 | Arthas 真实 Tunnel 联调与诊断持久化 | `docs/requirements/2026-07-11-0002-arthas-diagnosis-center.md` | `docs/architecture/diagnosis-design.md` | TBD | needs-plan | ask-first | 需要真实 Tunnel Server 环境；尚未建计划 | 2026-12-05 |
+| P1 | 前端纳入 Maven / CI 构建 | TBD | TBD | TBD | needs-requirement | plan-first | none | 2026-12-05 |
+| P1 | 项目 / 环境管理 API（目前只有实体，没有 Controller） | TBD | TBD | TBD | needs-requirement | plan-first | none | 2026-12-05 |
+| P1 | 集成测试补齐（真实 PostgreSQL / 达梦） | TBD | TBD | TBD | needs-requirement | plan-first | none | 2026-12-05 |
+| P1 | magic-editor 与生产执行路径边界的入口提示（UI） | TBD | `docs/architecture/release-and-runtime.md` | TBD | needs-requirement | plan-first | none | 2026-12-05 |
+| 待定 | 资源 CRUD（HTTP 目标、数据源等）操作人绑定登录身份 | TBD | `docs/architecture/security-and-governance.md` | TBD | needs-requirement | plan-first | none | 2026-12-05 |
+| 待定 | 发布历史落库：发布流程不写 `publish_packages` 表，控制台“发布历史”页始终为空 | TBD | `docs/architecture/release-and-runtime.md` | TBD | needs-requirement | ask-first | 属于发布保护区 | 2026-12-05 |
+| 待定 | Console 限流把静态资源计入每 IP 每分钟 60 次，连续整页刷新会返回 429；429 响应的中文提示被写成问号 | TBD | TBD | TBD | needs-requirement | plan-first | none | 2026-12-05 |
+| P2 | `HttpClientService` 补齐重试 / 熔断与 authConfig 注入 | TBD | `docs/architecture/module-boundaries.md` | TBD | needs-requirement | plan-first | none | 2026-12-05 |
+| P2 | 可配置多级审批；诊断高危命令走审批流 | TBD | `docs/design/roles-and-permissions.md` | TBD | needs-requirement | ask-first | none | 2026-12-05 |
+| P2 | 多实例限流与会话状态外置（Redis） | TBD | TBD | TBD | idea | plan-first | 仅多实例部署时需要 | 2026-12-05 |
+| P0 | 搭建 MagicOps 单仓库 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/system-baseline.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | done | plan-first | none | 2026-12-05 |
+| P0 | 定义脚本生命周期模型 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/design/flow-overview.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | done | plan-first | none | 2026-12-05 |
+| P0 | 定义发布包与 Runtime 验签契约 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/release-and-runtime.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | done | ask-first | none | 2026-12-05 |
+| P1 | 动态查询 API 第一切片 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/design/feature-inventory.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | done | plan-first | none | 2026-12-05 |
+| P1 | 受控数据修复第一切片 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/design/flow-overview.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | done | ask-first | none | 2026-12-05 |
+| P1 | HTTP 接口适配第一切片 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/module-boundaries.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | done | plan-first | none | 2026-12-05 |
+| P2 | Arthas 诊断中心调研 | `docs/requirements/2026-07-11-0002-arthas-diagnosis-center.md` | `docs/architecture/diagnosis-design.md` | `docs/plans/2026-07-11-0001-third-stage-refinement-and-arthas.md` | done | research-only | none | 2026-12-05 |
+| P2 | 审计事件补全（Console 发布与下线写 `PACKAGE_SIGNED`、`PACKAGE_PUSHED`、`PACKAGE_DEACTIVATED`） | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-05-0000-console-publish-audit.md` | done | plan-first | none | 2026-12-05 |
+| P1 | 生产凭据必填校验与 CI 密钥扫描（prod 下 `DB_PASSWORD`、`RUNTIME_PASSWORD` 缺失即启动失败；gitleaks 扫描新增提交） | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-05-0001-prod-secrets-fail-fast-and-ci-secret-scan.md` | done（关闭待人工复核） | plan-first | none | 2026-12-05 |
+
+已完成项的证据见 `implementation-roadmap.md` 和 `docs/testing/known-good-baselines.md`。
 
 ## 就绪不变量
 

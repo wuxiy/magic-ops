@@ -7,7 +7,7 @@
 ## 命名
 
 - 仓库和配置前缀：`magicops`。
-- Java 包前缀：脚手架阶段再确定；最终代码中不要保留 `com.yourorg`。
+- Java 包前缀：`top.cywu.magicops`（`magic-api` fork 源码保留上游包名）；不要保留 `com.yourorg`。
 - 稳定 owner docs 使用稳定文件名。
 - 带日期的过程记录使用 `YYYY-MM-DD-HHMM-topic.md`。
 - 日志使用 `docs/logs/<year>/<month-day>.md`。

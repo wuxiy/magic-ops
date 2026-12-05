@@ -2,7 +2,7 @@
 
 ## 状态
 
-Closed。所有切片已完成并通过验证。
+部分关闭（2026-12-05 按代码核对）。切片 12-15、17 已完成并通过验证。切片 16 未实施，其目标已不再适用，见切片 16 备注。
 
 ## 目标
 
@@ -10,12 +10,14 @@ Closed。所有切片已完成并通过验证。
 
 关闭标准：Docker Compose 可启动、Runtime 生产配置完整、资源级权限生效、拦截器流水线覆盖核心路径、magic-api fork 参与主构建。
 
+2026-12-05 更新：“magic-api fork 参与主构建”不再作为关闭条件，理由见切片 16 备注。
+
 ## 已确认关键决策
 
 - Docker 镜像使用 Eclipse Temurin JDK 21 Alpine 基础镜像。
 - Runtime 拦截器流水线使用 Spring HandlerInterceptor + Filter 组合实现。
 - 资源级权限通过 AOP 切面 + ResourcePermissionService 实现。
-- magic-api fork 整合分两步：先 javax → jakarta 自动转换，再逐模块接入主构建。
+- magic-api fork 整合分两步：先 javax → jakarta 自动转换，再逐模块接入主构建。（未执行，见切片 16 备注。）
 - Arthas 诊断中心第一阶段只做架构设计和接口定义，不做完整实现。
 - KeyRotationService 支持新旧 keyId 共存过渡期。
 
@@ -132,6 +134,13 @@ Closed。所有切片已完成并通过验证。
 - Runtime 可通过 magic-api 引擎执行动态 API 脚本；
 - 现有 SQL Guard 和审计与 magic-api 引擎兼容。
 
+备注（2026-12-05 按代码核对）：本切片未实施，四个目标都已不再适用，不再作为待办。
+
+- javax → jakarta 迁移：`magicops-core` 依赖上游 `org.ssssssss` 的 `magic-api` 和 `magic-api-servlet-jakarta` 2.2.2，Console 依赖 `magic-api-spring-boot-starter` 2.2.2。jakarta 支持由上游提供，不需要迁移源码。
+- 核心模块接入主构建：`magic-api-source/` 是上游 2.2.2 的未修改快照（提交 `408f54e5`），只作源码参照，主构建直接依赖上游制品。
+- Runtime 使用 magic-api 引擎执行动态 API：未采用。按已确认的方向 A（第五阶段切片 34），Runtime 通过自有执行服务运行签名包内的脚本。`magicops-core` 的 `ScriptEngineFacade` 封装了 magic-api 脚本引擎，目前没有生产代码调用。
+- 脚本引擎与治理层集成：Console 侧通过 magic-editor 插件（HTTP 目标管理、审批状态面板）和 SSO 拦截器接入，随混合 UI 架构计划的切片 27 交付。
+
 ### 切片 17：文档同步与 Arthas 架构设计
 
 目标：
@@ -143,7 +152,7 @@ Closed。所有切片已完成并通过验证。
 产物：
 
 - 更新后的 backlog/feature inventory/project-context；
-- `docs/requirements/arthas-diagnosis-center.md`；
+- `docs/requirements/2026-07-11-0002-arthas-diagnosis-center.md`；
 - `docs/architecture/diagnosis-design.md`；
 - `magicops-diagnosis/` 模块骨架 + 接口定义。
 
@@ -159,7 +168,7 @@ Closed。所有切片已完成并通过验证。
 
 切片 12 结束时执行 Docker Compose E2E 回归。
 切片 14 结束时执行拦截器流水线集成测试。
-切片 16 结束时执行 magic-api 引擎集成测试。
+切片 16 结束时执行 magic-api 引擎集成测试。（已随切片 16 取消，见切片 16 备注。）
 
 ## 风险和约束
 

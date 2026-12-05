@@ -2,7 +2,9 @@
 
 ## 状态
 
-Draft，等待实现前确认。
+已实现（2026-12-05 按代码核对）。切片 23-29 于 2026-07-12 交付（提交 `0680bc5f`，209 个测试通过），随后由提交 `7c739603`（Portal、单点登录、诊断中心接入）和 `c4629d9f`（Arthas Tunnel Client 真实接入，含模拟降级）扩展。与原计划的偏差见文末“实现对照”。
+
+原定关闭标准中“`mvn package` 包含前端构建步骤”没有达成：两个前端仍由 npm 独立构建，该事项在 `docs/backlog/README.md` 跟踪。
 
 ## 目标
 
@@ -25,7 +27,7 @@ magicops-console (端口 8080)
 - magic-editor 承担脚本开发核心，通过插件扩展 HTTP 目标管理和审批状态面板。
 - Console SPA 和 Diagnosis SPA 为独立 Vue 3 工程，构建产物部署到 Spring Boot 静态资源目录。
 - 认证采用双模式：HTTP Basic（API 客户端）+ Cookie Session（浏览器用户）。
-- 前端构建通过 `frontend-maven-plugin` 集成到 Maven 构建流程。
+- 前端构建通过 `frontend-maven-plugin` 集成到 Maven 构建流程。（未采纳，见“实现对照”）
 - WebSocket 诊断终端使用 xterm.js + 原生 WebSocket。
 
 ## 后端 API 补充（前置依赖）
@@ -228,3 +230,20 @@ SecurityConfig 重构为双链模式：
 - 报表/表单设计器；
 - 移动端适配；
 - 多租户 UI。
+
+## 实现对照
+
+2026-12-05 按代码核对。上文的切片内容保留为当时的计划，实际交付以本节为准。
+
+| 原计划 | 实际实现 |
+|---|---|
+| `ConsoleSpaController`、`DiagnosisSpaController` 分别转发 | 统一由 `SpaForwardController` 转发 `/console`、`/diagnosis`，并新增 `/` 与 `/portal/**` |
+| 切片 23 的登录、当前用户两个接口 | `LoginController` 另增 `POST /api/logout` |
+| SecurityConfig 双链 | 已实现：`spaFilterChain` 放行静态资源和页面路径，`apiFilterChain` 承载 API 认证 |
+| 审批详情页、审计详情页、角色权限查看页 | 没有独立页面。审批在列表内按状态过滤并通过、拒绝；审计在列表内展示详情；角色分配在用户管理页以弹窗完成 |
+| 插件工程 `magic-api-plugin-httptarget/`、`magic-api-plugin-approval/` | `HttpTargetPluginConfiguration` 与 `ApprovalPanelPluginConfiguration` 两个配置类，加 `magicops-console/src/main/resources/magicops-editor-plugins/` 下的 IIFE bundle，经 `PluginResourceController` 以 `/magic/web/plugins/` 提供 |
+| `ArthasTunnelClient` 桩实现 | 2026-08-02 接入真实 Tunnel Client，未配置时模拟降级 |
+| `SessionList.vue` | 会话列表并入 `DiagnosisView.vue` |
+| 认证：HTTP Basic + Cookie Session | 后端双链按计划。Console 前端最初用 Bearer 和 localStorage，2026-07-27 改为 Session，与 Portal 共享登录 |
+| 前端构建经 `frontend-maven-plugin` 纳入 Maven | 未采纳，两个前端仍由 npm 独立构建 |
+| 未规划 | Portal 落地页；`SsoAuthorizationInterceptor` 让 magic-editor 免二次登录；Console 依赖 `magicops-diagnosis` 并补充诊断权限（V9 迁移） |

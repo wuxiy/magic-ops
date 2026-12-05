@@ -82,7 +82,15 @@
 - 装配优先级：KeyStore 持久化密钥（JDK 标准 `java.security.KeyStore`，JKS/PKCS12，`magicops.sign.keystore.*`）→ 环境变量（`MAGICOPS_PRIVATE_KEY/PUBLIC_KEY`）→ 临时密钥（仅 `magicops.sign.allow-ephemeral-keys=true`）；
 - prod profile 强制 `allow-ephemeral-keys: false`：无任何持久化密钥时启动 fail-fast，错误信息附修复路径；
 - KeyStore 模式下全部别名进入信任集，支持密钥轮换过渡期内新旧 keyId 共存验签；
-- 仓库内不落真实凭据：compose 一律 `${VAR:?}` 必填引用，凭据经 `.env`（不入库）注入，仓库只保留 `.env.example` 模板。
+- 仓库内不落真实凭据：compose 一律 `${VAR:?}` 必填引用，凭据经 `.env`（不入库）注入，仓库只保留 `.env.example` 模板；CI 用 gitleaks 扫描新增提交（见“仓库密钥扫描”）。
+
+生产凭据必填（切片 32 引入，切片 40 修正并补齐）：
+
+- `prod` profile 下数据库密码（`DB_PASSWORD`，Console 与 Runtime）和 Runtime Basic 认证密码（`RUNTIME_PASSWORD`）必须显式提供。缺失或为空白时启动失败，错误信息指明变量名。
+- 检查由 Console 和 Runtime 各自的 `ProdRequiredSecrets` 完成。它经 `META-INF/spring.factories` 注册为 `EnvironmentPostProcessor`，在 Environment 准备后、容器创建前执行，先于任何数据库连接。非 `prod` profile 不检查。
+- 配置文件中这两个密码不带默认值。不要用 `${VAR:?提示}` 表达必填：Spring Framework 6.1 把冒号后的内容当作默认值，变量缺失时不会报错。切片 32 为 `RUNTIME_PASSWORD` 写的这种占位符因此不生效，变量缺失时 Basic 认证密码是一个公开在仓库里的字符串；切片 40 改为上述检查。
+- 检查的是属性实际生效的值（`spring.datasource.password`、`spring.security.user.password`），所以 `SPRING_DATASOURCE_PASSWORD`、命令行参数等覆盖方式同样被认可。
+- 只拒绝缺失和空白，不拒绝特定取值。历史部署如果沿用了旧的内置默认值 `magicops`，需要自行决定是否轮换。
 
 ## 审计可靠性
 
@@ -96,6 +104,14 @@
 - 未来诊断审计。
 
 高风险操作在关键审计写入失败时必须被阻断。
+
+发布与下线在 Console 侧写入的关键审计（切片 39）：
+
+- 签名完成后、推送前写 `PACKAGE_SIGNED`；这条写入失败即阻断发布，不向 Runtime 推送；
+- Runtime 接受发布包后写 `PACKAGE_PUSHED`；推送被拒绝时只有签名记录；
+- Runtime 接受下线后写 `PACKAGE_DEACTIVATED`，实体记为 `active`，详情带 `stage: console`，以区别于 Runtime 侧带包版本的同名事件。
+
+三条记录的操作人均为登录用户，实体类型为 `PublishPackage`。
 
 只有当关键审计信封已经持久化后，大体量执行详情才可以异步写入。
 
@@ -139,3 +155,10 @@ magic-editor（magic-api 原生）与 MagicOps 发布链路是两条独立路径
 - Console 通过认证通道向 Runtime 推送已签名发布包。自第五阶段切片 32 起，收包端点强制共享密钥认证（`X-MagicOps-Push-Secret`，环境变量 `MAGICOPS_RUNTIME_SHARED_SECRET`）：缺失或不匹配返回 401；prod 未配置密钥时 fail-closed 拒绝所有推送。
 - Runtime 不得暴露编辑端点。
 - Arthas Tunnel 不得公网暴露，且属于第二阶段。
+
+## 仓库密钥扫描（切片 40）
+
+- CI 的 `secret-scan` 任务（`.github/workflows/ci.yml`）在 push 和 PR 上用 gitleaks 扫描新增的提交，发现即任务失败；手动运行（`workflow_dispatch`）时扫描全部历史。
+- Action 固定到提交哈希，gitleaks 版本固定。公开仓库只让任务失败，不在 PR 上评论，不上传报告，不生成任务摘要。
+- 放行清单在仓库根目录的 `.gitleaks.toml`，必须带点前缀，gitleaks 才会自动读取。清单按“值”精确匹配，只含 README 公开的开发账号和 Docker E2E 脚本的测试凭据。新增放行前先确认该值可以公开，并在提交说明里写明来源。
+- 规则扫描有盲区。它能报出未登记的 curl 口令、云密钥、`.env` 中的数据库密码和私钥，但识别不了文档正文里的低熵口令。“仓库内不落真实凭据”仍然依靠评审，不能依赖扫描。

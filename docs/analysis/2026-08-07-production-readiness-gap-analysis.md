@@ -90,7 +90,7 @@
 | 操作人未绑定登录用户 | `ScriptController` 中 actor 硬编码 `"system"/"reviewer"/"publisher"`，审计与审批追责断链 |
 | 无提交人/审批人分离 | `decide()` 不校验审批人≠提交人，可自审自批 |
 | 资源级权限未启用 | `@ResourcePermission` 注解 + Aspect 存在，业务代码零使用 |
-| 角色只进不出 | 无"移除角色"端点（`docs/logs/2026-07-30.md` 遗留项） |
+| 角色只进不出 | 无"移除角色"端点（`docs/logs/2026/07-30.md` 遗留项） |
 | Runtime 收包端点无认证 | `runtime/SecurityConfig` 对 `/api/packages` permitAll，防线仅剩验签；且 `PushService` 推送不带任何认证头 |
 | 包元数据权限空转 | `PackageBuildService` 中 datasourcePermissions/httpTargetPermissions/keyRefPermissions 硬编码空列表 |
 
@@ -106,7 +106,7 @@ magic-editor（magic-api 原生）与 MagicOps 脚本生命周期是两条独立
 |---|---|
 | 生产签名密钥可能为临时密钥 | `KeyProvider` 在 env 缺失时自动生成临时密钥对（日志 "NOT FOR PRODUCTION"）；JKS 多密钥 Provider 已实现但无装配点 |
 | 密钥轮换状态不落盘 | `KeyRotationService` 密钥只存内存，重启即失 |
-| 密码明文入库 | `deploy/.env` 含 `DB_PASSWORD=magicops_dev_2026`；根 `docker-compose.yml` 硬编码多个密码 |
+| 密码明文入库 | `deploy/.env` 含真实开发库密码（值已脱敏）；根 `docker-compose.yml` 硬编码多个密码 |
 | prod 仍初始化测试账号 | `DataInitializer` 首启创建 admin/developer/approver（弱默认密码），prod profile 同样执行 |
 | CryptoService 对称密钥内存态 | 加密能力重启失效 |
 
@@ -162,7 +162,7 @@ magic-editor（magic-api 原生）与 MagicOps 脚本生命周期是两条独立
 
 11. 单级审批→可配置多级；诊断高危命令从"直接 403"改为走审批流。
 12. `HttpClientService` 补齐重试/熔断与 authConfig 注入。
-13. 审计事件补全（PACKAGE_SIGNED/PACKAGE_PUSHED 已定义未写入）。
+13. 审计事件补全（PACKAGE_SIGNED/PACKAGE_PUSHED 已定义未写入）。Console 侧发布与下线审计已于 2026-12-05 完成（切片 39）。
 14. 如需多实例部署：Session 与诊断会话状态外置（Redis）。
 
 ## C. 可以立即做的低风险切入
