@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # 手动运行时 gitleaks 扫描全部历史；push 和 PR 只扫描新增的提交
+  workflow_dispatch:
 
 jobs:
   build-test:
@@ -32,3 +34,29 @@ jobs:
           name: surefire-reports
           path: '**/target/surefire-reports/**'
           if-no-files-found: ignore
+
+  # 密钥扫描（切片 40）：push 和 PR 只扫描新增的提交，手动运行时扫描全部历史，发现即失败。
+  # 放行清单见仓库根目录的 .gitleaks.toml。
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # v3.0.0。第三方 Action 固定到提交哈希，避免标签被改指。
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 与本地验证使用的版本保持一致
+          GITLEAKS_VERSION: "8.30.1"
+          # 公开仓库：发现问题时只让任务失败，不在 PR 上评论、不上传报告、不生成任务摘要
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+          GITLEAKS_ENABLE_SUMMARY: "false"

@@ -9,7 +9,9 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:magicops}
     driver-class-name: org.postgresql.Driver
     username: ${DB_USERNAME:magicops}
-    password: ${DB_PASSWORD:magicops}
+    # 切片 40：生产密码必须显式提供，不带默认值。缺失时由 ProdRequiredSecrets 在启动时阻断。
+    # 不要写成 ${DB_PASSWORD:?提示}：Spring 把冒号后的内容当作默认值，变量缺失时不会报错。
+    password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -21,11 +23,13 @@ spring:
       ddl-auto: validate
     open-in-view: false
     database-platform: org.hibernate.dialect.PostgreSQLDialect
-  # 生产 Basic 认证凭据外置（切片 32）：密码必须显式提供，禁止使用默认值
+  # Basic 认证凭据外置（切片 32）：密码必须显式提供，禁止使用默认值。
+  # 切片 40 修正：原先的 ${RUNTIME_PASSWORD:?…} 写法不生效，缺失时会落到一个公开在仓库里的固定密码。
+  # 现在不带默认值，缺失时由 ProdRequiredSecrets 在启动时阻断。
   security:
     user:
       name: ${RUNTIME_USERNAME:runtime}
-      password: ${RUNTIME_PASSWORD:?生产环境必须提供 RUNTIME_PASSWORD}
+      password: ${RUNTIME_PASSWORD}
 
 # 切片 32：推送共享密钥外置；prod 下未配置时收包端点 fail-closed（401）
 magicops:

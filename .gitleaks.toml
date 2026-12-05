@@ -1,0 +1,19 @@
+# gitleaks 配置。CI 的 secret-scan 任务和本地 `gitleaks detect` 都会自动读取本文件。
+# 文件名必须带点前缀：gitleaks 8.30 只自动识别 `.gitleaks.toml`，不传 `--config` 时不会读 `gitleaks.toml`。
+#
+# 规则沿用官方默认规则集，下面只增加放行项。放行按“值”精确匹配，不按路径：
+# 这些值出现在别的文件里同样不会被报出，其他凭据在任何文件里仍会被报出。
+# 新增放行前先确认这个值可以公开，并在提交说明里写明来源。
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "README 公开说明的非 prod 开发账号，以及 Docker E2E 脚本的一次性测试凭据"
+regexTarget = "secret"
+regexes = [
+  # README“本地开发模式”公开的开发账号，非 prod profile 首次启动时创建
+  '''^(admin:magicops-admin|approver:appr123|runtime:runtime)$''',
+  # docs/testing/e2e/e2e-docker-postgres.sh 的测试凭据，每次运行由脚本写入临时 .env
+  '''^runtime:docker-runtime-pw$''',
+]
