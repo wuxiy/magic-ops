@@ -33,10 +33,10 @@
 | Risk Level | Script Version 或执行行为的风险分类，用于决定审批、复核和执行控制。 |
 | Execution Audit | Runtime 针对 Script 执行产生的审计记录。 |
 
-## 第二阶段
+## 诊断
 
 | 术语 | 定义 |
 |---|---|
-| Diagnosis Center | 第二阶段 Java 线上诊断中心。 |
+| Diagnosis Center | 基于 Arthas 的 Java 线上诊断中心。 |
 | Arthas Session | 由 Diagnosis Center 管理的诊断会话。 |
 | Diagnosis Template | 预定义、可审计、带参数约束的诊断命令模板。 |

@@ -11,7 +11,7 @@ MagicOps 阶段级进度视图。详细执行计划属于 `docs/plans/`。
 | MVP | 项目脚手架和三个第一阶段受控闭环 | **done** | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` |
 | V1.0 | 生产可用（用户管理/RBAC/审计持久化/Docker） | **done** | `docs/plans/2026-07-11-0000-second-stage-production-ready.md` |
 | V1.2 | 功能完善（资源权限/拦截器/密钥轮换） | **done** | `docs/plans/2026-07-11-0001-third-stage-refinement-and-arthas.md` |
-| V1.5 | Arthas 诊断中心 | in-progress（核心链路可用，默认模拟态） | `docs/requirements/2026-07-11-0002-arthas-diagnosis-center.md` |
+| V1.5 | Arthas 诊断中心 | in-progress（核心链路可用，默认模拟态） | `docs/architecture/security-and-governance.md`“诊断”一节、`docs/architecture/module-boundaries.md` |
 | V1.6 | magic-api Fork 整合 | superseded | 应用直接依赖上游 magic-api 2.2.2 制品，Runtime 不使用 magic-api 引擎；见第三阶段计划切片 16 备注 |
 | 生产准入（第五阶段） | 治理强制化、Runtime 闭环、执行语义、可观测与只读灰度（切片 30-38） | in-progress | `docs/plans/2026-08-07-0000-fifth-stage-production-gate.md` |
 | 上线前加固（切片 39-40） | Console 发布与下线审计、发布接口错误码、prod 凭据必填校验、CI 密钥扫描 | done（切片 40 关闭待人工复核） | `docs/plans/2026-12-05-0000-console-publish-audit.md`、`docs/plans/2026-12-05-0001-prod-secrets-fail-fast-and-ci-secret-scan.md` |

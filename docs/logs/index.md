@@ -10,6 +10,7 @@ docs/logs/<year>/<month-day>.md
 
 最新日志：
 
+- `docs/logs/2026/12-06.md`
 - `docs/logs/2026/12-05.md`
 - `docs/logs/2026/08-09.md`
 - `docs/logs/2026/08-08.md`

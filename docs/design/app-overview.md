@@ -15,7 +15,7 @@ MagicOps 不用于替代标准 Java 工程化研发。它是面向需求变化�
 | Starter | 嵌入业务项目，提供 Runtime 执行能力。 |
 | Console | 部署在管理网或运维网，负责编辑、调试、审批、签名、发布和审计查询。 |
 | Gateway | 独立 Runtime 形态，用于内网系统集成和接口适配。 |
-| Diagnosis Center | 第二阶段基于 Arthas 的 Java 诊断中心。 |
+| Diagnosis Center | 基于 Arthas 的 Java 诊断中心，随 Console 提供，默认模拟态。 |
 
 ## 第一阶段产品焦点
 
@@ -25,18 +25,7 @@ MagicOps 不用于替代标准 Java 工程化研发。它是面向需求变化�
 2. 受控数据修复；
 3. HTTP 接口适配。
 
-第一阶段同时建立共享治理闭环：
-
-```text
-Console edit/debug
-  -> submit
-  -> approve
-  -> sign
-  -> online push
-  -> Runtime verify
-  -> Runtime execute
-  -> audit
-```
+第一阶段同时建立共享治理闭环：编辑调试只在 Console 内进行，生产执行必须走发布链路（见 `docs/architecture/security-and-governance.md`）。
 
 ## 主要用户
 
@@ -96,4 +85,4 @@ Console edit/debug
 | 高风险 SQL 路径 | 100% 经过 SQL Guard |
 | Runtime 执行审计 | 动态脚本执行 100% 覆盖 |
 | Runtime 签名发布 | 生产脚本 100% 签名 |
-| 诊断记录覆盖 | 第二阶段关键诊断会话归档 |
+| 诊断记录覆盖 | 关键诊断会话归档（尚未实现） |

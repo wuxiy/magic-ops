@@ -83,7 +83,7 @@
 
 ## 验收标准
 
-- 仓库具备可运行的 MagicOps 脚手架，真实验证命令记录在 `docs/context/project-context.md`。
+- 仓库具备可运行的 MagicOps 脚手架，真实验证命令由根目录 `Makefile` 提供（运行 `make` 列出全部）。
 - 动态查询 API 可以完成 `创建脚本 -> 调试 -> 提交 -> 审批 -> 签名 -> 推送 -> Runtime 验签加载 -> 执行 -> 审计` 最低闭环。
 - 数据修复任务可以使用共享生命周期，并具备 dry-run、审批、签名发布、Runtime 执行、审计和回滚记录。
 - HTTP 接口适配脚本只能调用已注册目标，并可使用配置好的签名/加密能力。
@@ -96,7 +96,6 @@
 - 产品概览：`docs/design/app-overview.md`
 - 功能清单：`docs/design/feature-inventory.md`
 - 流程和状态基线：`docs/design/flow-overview.md`
-- 角色和权限：`docs/design/roles-and-permissions.md`
 - 技术基线：`docs/architecture/system-baseline.md`
 - 发布与 Runtime：`docs/architecture/release-and-runtime.md`
 - 安全与治理：`docs/architecture/security-and-governance.md`

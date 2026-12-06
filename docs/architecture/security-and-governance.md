@@ -39,8 +39,19 @@
 - HTTP path;
 - key reference;
 - publish package;
-- 第二阶段诊断命令。
+- SQL operation type;
+- rollback;
+- audit query;
+- 诊断命令。
 
+角色边界：
+
+- 开发人员可以创建和调试草稿，不能直接发布到生产；
+- 审批人员不能绕过签名或 Runtime 验签；
+- 运维人员只能执行已审批、已发布的修复路径；
+- 安全审计员可以查看记录，但不能修改脚本、审批、密钥或 Runtime 状态。
+
+受保护操作：批准高风险数据修复、签名发布包、推送发布包到生产 Runtime、回滚生产发布包、修改 key reference、修改数据源权限、注册或变更 HTTP 目标系统、修改 SQL Guard 策略、修改审计留存或脱敏行为。最后两项没有实现，见 `docs/backlog/README.md`。
 ## SQL Guard 规则
 
 默认策略：
@@ -75,11 +86,12 @@
 - 脚本使用 `keyId`。
 - Runtime 或配置的 key service 解析真实密钥。
 - 日志和审计不得记录原始 key、token、password、database URL、private key 或解密后的敏感 payload。
-- 第一阶段加解密支持围绕接口适配需求：SM4、AES、RSA、HMAC 和脱敏。
+- 第一阶段加解密支持围绕接口适配需求：SM4、AES、RSA、HMAC 和脱敏。AES-GCM 与 HMAC 见 `CryptoService`，RSA-OAEP 见 `RsaCryptoService`（切片 50），SM4 见 `SM4CryptoService`；防重放 helper（时间戳 + nonce + HMAC）见 `ReplayProtectionService`（切片 49，未接入入口）。
 
 签名密钥装配（第五阶段切片 32 起）：
 
 - 装配优先级：KeyStore 持久化密钥（JDK 标准 `java.security.KeyStore`，JKS/PKCS12，`magicops.sign.keystore.*`）→ 环境变量（`MAGICOPS_PRIVATE_KEY/PUBLIC_KEY`）→ 临时密钥（仅 `magicops.sign.allow-ephemeral-keys=true`）；
+- Runtime 只持有公钥验签材料（ADR 0001）：环境变量模式只提供 `MAGICOPS_PUBLIC_KEY` 即可装配（`magicops.sign.require-private-key=false`），取私钥会抛异常；Console 保持缺省，缺少私钥启动失败。编排不得给 runtime 服务传递签名私钥，`make lint` 检查；
 - prod profile 强制 `allow-ephemeral-keys: false`：无任何持久化密钥时启动 fail-fast，错误信息附修复路径；
 - KeyStore 模式下全部别名进入信任集，支持密钥轮换过渡期内新旧 keyId 共存验签；
 - 仓库内不落真实凭据：compose 一律 `${VAR:?}` 必填引用，凭据经 `.env`（不入库）注入，仓库只保留 `.env.example` 模板；CI 用 gitleaks 扫描新增提交（见“仓库密钥扫描”）。
@@ -101,7 +113,7 @@
 - 发布审计；
 - 审批审计；
 - 安全审计；
-- 未来诊断审计。
+- 诊断审计（切片 42 起：命令执行与拒绝）。
 
 高风险操作在关键审计写入失败时必须被阻断。
 
@@ -118,13 +130,14 @@
 审计失败分级：
 
 - 发布、审批、签名、Runtime 加载、数据修复：关键审计失败即阻断；
+- 诊断命令执行：关键审计失败即阻断，命令输出不返回；审计在命令下发之后写入；
 - 动态查询：关键执行审计失败默认阻断，后续引入本地可靠队列后才可放宽；
 - HTTP 接口适配：外部写入或推送类调用审计失败即阻断，纯查询类调用按风险等级处理；
 - 第一版不实现本地可靠队列，审计存储短暂不可用时不做静默降级。
 
 ## 敏感数据脱敏
 
-至少脱敏：
+规则只有一份：`magicops-core` 的 `SensitiveDataMasker`（切片 45），审计落库、Runtime 响应、脚本脱敏函数和诊断输出共用。至少脱敏：
 
 - ID card number;
 - phone number;
@@ -137,6 +150,33 @@
 - secret;
 - private key;
 - 数据库连接串。
+
+## 诊断（Arthas）
+
+诊断中心随 Console 提供，默认模拟态。命令只能来自模板，禁止自由执行模板之外的任意 Arthas 命令（见 `docs/architecture/module-boundaries.md`）。
+
+权限：
+
+- 诊断会话创建：`diagnosis:session:create`（运维人员 + 平台管理员）。WebSocket 握手按同一权限码校验，且只能连入本人的会话；
+- 会话的操作人取登录用户，不取请求体自报的身份；
+- 命令模板管理：`diagnosis:template:manage`（平台管理员）；
+- 诊断审计查看：`diagnosis:audit:read`（安全审计员 + 平台管理员）。没有该权限的角色，在通用审计接口里也看不到诊断审计；
+- 高风险命令审批：`diagnosis:command:approve`（平台管理员）。尚未实现。
+
+命令按风险分级控制。LOW 直接执行已实现，其余三档尚未实现：
+
+| 风险等级 | 命令示例 | 控制策略 |
+|---|---|---|
+| LOW | thread、dashboard、jvm | 直接执行 |
+| MEDIUM | trace、watch、monitor | 记录审计，限制执行频率 |
+| HIGH | jad（反编译）、sc/sm | 需要额外审批 |
+| CRITICAL | retransform、redefine、stop | 需要多人审批，默认拒绝 |
+
+- 会话超时缺省 30 分钟（可设 0 到 1440），超时后一分钟内自动关闭为 `TIMEOUT`；
+- 诊断输出在存储和展示前必须经 `OutputMaskingService` 脱敏，规则同“敏感数据脱敏”；堆栈里的类名、包名按 `magicops.diagnosis.masking.class-patterns` 配置遮蔽，未配置时不遮蔽；
+- 诊断审计记录命令、参数、输出摘要、操作人和时间。输出摘要只记脱敏后输出的字符数和 SHA-256，不落原文：Arthas 输出可能带患者对象，按字段名和号码模式的脱敏挡不住正文。
+
+尚未实现的需求见 `docs/backlog/README.md`：风险分级控制与审批、诊断持久化与输出归档、诊断报告导出、命令模板版本管理。
 
 ## 双轨与执行路径（切片 34）
 
@@ -154,7 +194,7 @@ magic-editor（magic-api 原生）与 MagicOps 发布链路是两条独立路径
 - Runtime 部署在业务网或生产网。
 - Console 通过认证通道向 Runtime 推送已签名发布包。自第五阶段切片 32 起，收包端点强制共享密钥认证（`X-MagicOps-Push-Secret`，环境变量 `MAGICOPS_RUNTIME_SHARED_SECRET`）：缺失或不匹配返回 401；prod 未配置密钥时 fail-closed 拒绝所有推送。
 - Runtime 不得暴露编辑端点。
-- Arthas Tunnel 不得公网暴露，且属于第二阶段。
+- Arthas Tunnel Server 独立部署在生产网，只接受管理网的连接，不得暴露到公网或互联网。
 
 ## 仓库密钥扫描（切片 40）
 
