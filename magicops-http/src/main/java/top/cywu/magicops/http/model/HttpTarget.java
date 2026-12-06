@@ -14,8 +14,16 @@ public record HttpTarget(
         String authType,
         Map<String, String> authConfig,
         boolean requireEncryption,
-        String cryptoKeyId
+        String cryptoKeyId,
+        Map<String, Object> retry
 ) {
+
+    /** 兼容无重试配置的调用方。 */
+    public HttpTarget(String id, String name, String baseUrl, List<String> allowedPaths,
+                      String authType, Map<String, String> authConfig,
+                      boolean requireEncryption, String cryptoKeyId) {
+        this(id, name, baseUrl, allowedPaths, authType, authConfig, requireEncryption, cryptoKeyId, null);
+    }
 
     /**
      * 检查给定路径是否在该目标的 allowlist 内。
