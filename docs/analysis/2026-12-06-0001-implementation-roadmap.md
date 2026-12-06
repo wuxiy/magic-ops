@@ -1,5 +1,7 @@
 # 实施路线图
 
+> 历史记录：截至 2026-12-06 的阶段进度快照，之后不再更新。进行中和待办的工作见 `docs/backlog/README.md`，执行计划见 `docs/plans/README.md`。
+
 ## 目的
 
 MagicOps 阶段级进度视图。详细执行计划属于 `docs/plans/`。
@@ -14,7 +16,8 @@ MagicOps 阶段级进度视图。详细执行计划属于 `docs/plans/`。
 | V1.5 | Arthas 诊断中心 | in-progress（核心链路可用，默认模拟态） | `docs/architecture/security-and-governance.md`“诊断”一节、`docs/architecture/module-boundaries.md` |
 | V1.6 | magic-api Fork 整合 | superseded | 应用直接依赖上游 magic-api 2.2.2 制品，Runtime 不使用 magic-api 引擎；见第三阶段计划切片 16 备注 |
 | 生产准入（第五阶段） | 治理强制化、Runtime 闭环、执行语义、可观测与只读灰度（切片 30-38） | in-progress | `docs/plans/2026-08-07-0000-fifth-stage-production-gate.md` |
-| 上线前加固（切片 39-40） | Console 发布与下线审计、发布接口错误码、prod 凭据必填校验、CI 密钥扫描 | done（切片 40 关闭待人工复核） | `docs/plans/2026-12-05-0000-console-publish-audit.md`、`docs/plans/2026-12-05-0001-prod-secrets-fail-fast-and-ci-secret-scan.md` |
+| 上线前加固（切片 39-40） | Console 发布与下线审计、发布接口错误码、prod 凭据必填校验、CI 密钥扫描 | done | `docs/plans/2026-12-05-0000-console-publish-audit.md`、`docs/plans/2026-12-05-0001-prod-secrets-fail-fast-and-ci-secret-scan.md` |
+| 文档与实现差距补齐（切片 41-52） | 发布历史落库、限流修正、诊断审计、加载期校验、统一脱敏、审计导出、回滚端点等 | done | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` |
 | V2.0 | 医卫/政务可复用基础设施 | deferred | 路线图文档 TBD |
 
 ## 已完成

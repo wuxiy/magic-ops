@@ -307,7 +307,7 @@ mvn install -DskipTests
 bash docs/testing/e2e/e2e-docker-postgres.sh
 ```
 
-该脚本会验证发布、执行、审计、Runtime 重启重载和下线链路。它会复用根目录 `magicops` Compose 项目、覆盖本地 `.env` 且不恢复，并在结束时执行 `docker compose down -v` 删除数据卷；只能在专用测试环境运行。当前已知良好结果和未验证项以 [`docs/testing/known-good-baselines.md`](./docs/testing/known-good-baselines.md) 为准。
+该脚本会验证发布、执行、审计、Runtime 重启重载和下线链路。它会复用根目录 `magicops` Compose 项目、覆盖本地 `.env` 且不恢复，并在结束时执行 `docker compose down -v` 删除数据卷；只能在专用测试环境运行。最近一次记录的已知良好结果和未验证项见 [`docs/analysis/2026-12-06-0000-known-good-baselines.md`](./docs/analysis/2026-12-06-0000-known-good-baselines.md)（历史记录，截至 2026-12-06）；当前状态以 `make test`、`make e2e` 的实际输出为准。
 
 GitHub Actions（[`.github/workflows/ci.yml`](./.github/workflows/ci.yml)）在 push 和 PR 上运行 `mvn test`，用 gitleaks 扫描新增提交中的密钥（手动运行时扫描全部历史），并检查仓库约定和变更留痕（`make lint`、`make check-trace`）。放行清单在仓库根目录的 `.gitleaks.toml`，只包含本文档公开的开发账号和 Docker E2E 脚本的测试凭据。
 
@@ -330,7 +330,7 @@ GitHub Actions（[`.github/workflows/ci.yml`](./.github/workflows/ci.yml)）在 
 - [`docs/design/feature-inventory.md`](./docs/design/feature-inventory.md)：功能清单与完成状态
 - [`docs/architecture/system-baseline.md`](./docs/architecture/system-baseline.md)：系统架构与技术基线
 - [`docs/architecture/module-boundaries.md`](./docs/architecture/module-boundaries.md)：模块职责和禁止事项
-- [`docs/testing/known-good-baselines.md`](./docs/testing/known-good-baselines.md)：最近验证证据与待验证项
+- [`docs/analysis/2026-12-06-0000-known-good-baselines.md`](./docs/analysis/2026-12-06-0000-known-good-baselines.md)：截至 2026-12-06 的验证证据与待验证项（历史记录）
 - [`AGENTS.md`](./AGENTS.md)：AI 根入口：验证命令入口与需要人工确认的保护区
 
 仓库中的需求、设计、架构、计划和验证证据属于长期事实源；聊天记录不替代 `docs/` 中的 owner docs。

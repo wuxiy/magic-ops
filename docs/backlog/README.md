@@ -38,7 +38,7 @@
 | P2 | 审计事件补全（Console 发布与下线写 `PACKAGE_SIGNED`、`PACKAGE_PUSHED`、`PACKAGE_DEACTIVATED`） | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-05-0000-console-publish-audit.md` | done | plan-first | none | 2026-12-05 |
 | P1 | 生产凭据必填校验与 CI 密钥扫描（prod 下 `DB_PASSWORD`、`RUNTIME_PASSWORD` 缺失即启动失败；gitleaks 扫描新增提交） | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-05-0001-prod-secrets-fail-fast-and-ci-secret-scan.md` | done | plan-first | none | 2026-12-05 |
 
-已完成项的证据见 `implementation-roadmap.md` 和 `docs/testing/known-good-baselines.md`。
+已完成项的证据见各计划的实施记录和 `docs/logs/` 的日记。阶段进度和验证基线各有一份截至 2026-12-06 的历史快照：`docs/analysis/2026-12-06-0001-implementation-roadmap.md`、`docs/analysis/2026-12-06-0000-known-good-baselines.md`。
 
 ## 就绪不变量
 
