@@ -6,6 +6,8 @@
 
 结果：未按预登记完成，2026-12-06 按用户指示“进行收尾”。评分卡、泄露审计和处置见 `docs/audits/2026-12-06-0000-owner-doc-ablation-audit.md`。
 
+关闭：2026-12-06 用户复核。
+
 人工确认：2026-12-06 用户指示“消融也需要覆盖 owner doc”。第一轮（`2026-12-05-0002-agent-text-ablation.md`）的领域文档集合只包含 `module-boundaries.md`、`release-and-runtime.md`、`security-and-governance.md` 和两份已删除的过程文档；另外 10 份 owner doc 当时写的是“未被消融覆盖，只按第 1 步归类处理”。第二轮补上这一 gap。
 
 ## 问题

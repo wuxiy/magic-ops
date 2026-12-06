@@ -13,15 +13,15 @@
 | P0 | 达梦方言抽样验证（JSQLParser、`active_packages` TEXT、`data_sources` 同步） | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/security-and-governance.md` | `docs/plans/2026-08-07-0000-fifth-stage-production-gate.md` | blocked | ask-first | 需要真实达梦环境和目标业务库授权 | 2026-12-05 |
 | P1 | Arthas 真实 Tunnel 联调与诊断持久化（含会话结束后输出归档；“命令下发到输出开始 < 2 秒、同时管理 50 个目标应用”未验证） | TBD | `docs/architecture/security-and-governance.md` | TBD | needs-plan | ask-first | 需要真实 Tunnel Server 环境；尚未建计划 | 2026-12-06 |
 | P1 | 前端纳入 Maven / CI 构建 | TBD | TBD | TBD | needs-requirement | plan-first | none | 2026-12-05 |
-| P1 | 项目 / 环境管理 API（创建、查询、修改；不含成员管理和删除） | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done（关闭待人工复核） | plan-first | none | 2026-12-06 |
+| P1 | 项目 / 环境管理 API（创建、查询、修改；不含成员管理和删除） | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done | plan-first | none | 2026-12-06 |
 | P1 | 集成测试补齐（真实 PostgreSQL / 达梦） | TBD | TBD | TBD | needs-requirement | plan-first | none | 2026-12-05 |
 | P1 | magic-editor 与生产执行路径边界的入口提示（UI） | TBD | `docs/architecture/release-and-runtime.md` | TBD | needs-requirement | plan-first | none | 2026-12-05 |
 | 待定 | 资源 CRUD（HTTP 目标、数据源等）操作人绑定登录身份 | TBD | `docs/architecture/security-and-governance.md` | TBD | needs-requirement | plan-first | none | 2026-12-05 |
-| 待定 | 发布历史落库：发布流程不写 `publish_packages` 表，控制台“发布历史”页始终为空 | TBD | `docs/architecture/release-and-runtime.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done（关闭待人工复核） | plan-first | none | 2026-12-06 |
-| 待定 | Console 限流把静态资源计入每 IP 每分钟 60 次，连续整页刷新会返回 429；429 响应的中文提示被写成问号 | TBD | `docs/architecture/module-boundaries.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done（关闭待人工复核） | plan-first | none | 2026-12-06 |
-| 待定 | 诊断命令执行没有审计、没有审计查询、会话超时不关闭 | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done（关闭待人工复核） | plan-first | none | 2026-12-06 |
-| 待定 | 回滚只能靠重新推送，没有回滚端点 | TBD | `docs/architecture/release-and-runtime.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done（关闭待人工复核） | plan-first | none | 2026-12-06 |
-| 待定 | 编排把签名私钥交给了 Runtime，Runtime 也要求私钥才能启动 | TBD | `docs/architecture/decisions/0001-first-stage-scope-and-runtime-release.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done（关闭待人工复核） | plan-first | none | 2026-12-06 |
+| 待定 | 发布历史落库：发布流程不写 `publish_packages` 表，控制台“发布历史”页始终为空 | TBD | `docs/architecture/release-and-runtime.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done | plan-first | none | 2026-12-06 |
+| 待定 | Console 限流把静态资源计入每 IP 每分钟 60 次，连续整页刷新会返回 429；429 响应的中文提示被写成问号 | TBD | `docs/architecture/module-boundaries.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done | plan-first | none | 2026-12-06 |
+| 待定 | 诊断命令执行没有审计、没有审计查询、会话超时不关闭 | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done | plan-first | none | 2026-12-06 |
+| 待定 | 回滚只能靠重新推送，没有回滚端点 | TBD | `docs/architecture/release-and-runtime.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done | plan-first | none | 2026-12-06 |
+| 待定 | 编排把签名私钥交给了 Runtime，Runtime 也要求私钥才能启动 | TBD | `docs/architecture/decisions/0001-first-stage-scope-and-runtime-release.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done | plan-first | none | 2026-12-06 |
 | P2 | `HttpClientService` 补齐重试 / 熔断与 authConfig 注入 | TBD | `docs/architecture/module-boundaries.md` | TBD | needs-requirement | plan-first | none | 2026-12-05 |
 | P2 | 可配置多级审批；诊断高危命令走审批流（权限码 `diagnosis:command:approve`；MEDIUM 限频，HIGH 需审批，CRITICAL 多人审批、默认拒绝） | TBD | `docs/architecture/security-and-governance.md` | TBD | needs-requirement | ask-first | none | 2026-12-06 |
 | 待定 | 诊断报告生成与导出（PDF/HTML）、命令模板版本管理 | TBD | `docs/architecture/security-and-governance.md` | TBD | needs-requirement | ask-first | 待产品决定：导出格式未定，依赖诊断持久化 | 2026-12-06 |
@@ -36,7 +36,7 @@
 | P1 | HTTP 接口适配第一切片 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/module-boundaries.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | done | plan-first | none | 2026-12-05 |
 | P2 | Arthas 诊断中心调研 | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-07-11-0001-third-stage-refinement-and-arthas.md` | done | research-only | none | 2026-12-06 |
 | P2 | 审计事件补全（Console 发布与下线写 `PACKAGE_SIGNED`、`PACKAGE_PUSHED`、`PACKAGE_DEACTIVATED`） | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-05-0000-console-publish-audit.md` | done | plan-first | none | 2026-12-05 |
-| P1 | 生产凭据必填校验与 CI 密钥扫描（prod 下 `DB_PASSWORD`、`RUNTIME_PASSWORD` 缺失即启动失败；gitleaks 扫描新增提交） | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-05-0001-prod-secrets-fail-fast-and-ci-secret-scan.md` | done（关闭待人工复核） | plan-first | none | 2026-12-05 |
+| P1 | 生产凭据必填校验与 CI 密钥扫描（prod 下 `DB_PASSWORD`、`RUNTIME_PASSWORD` 缺失即启动失败；gitleaks 扫描新增提交） | TBD | `docs/architecture/security-and-governance.md` | `docs/plans/2026-12-05-0001-prod-secrets-fail-fast-and-ci-secret-scan.md` | done | plan-first | none | 2026-12-05 |
 
 已完成项的证据见 `implementation-roadmap.md` 和 `docs/testing/known-good-baselines.md`。
 
