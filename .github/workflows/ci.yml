@@ -61,6 +61,16 @@ jobs:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
           GITLEAKS_ENABLE_SUMMARY: "false"
 
+      # gitleaks-action 对 push 事件用推送载荷里的提交列表定范围，而载荷最多带 20 个提交：
+      # 一次推送超过 20 个提交时会少扫（2026-12-06 推 23 个，日志只有 20 commits scanned）。
+      # 推送前后的提交都在，这里用上一步装好的 gitleaks 按完整范围再扫一遍。
+      # 新建分支没有“推送前”的提交；PR 和手动运行的范围由 action 自己定。这几种情况都不走这一步。
+      - name: Scan the full pushed range (push)
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: gitleaks detect --redact -v --exit-code=2 --log-opts="--no-merges --first-parent $PUSH_BEFORE..$GITHUB_SHA"
+
   # 仓库约定与变更留痕闸门：文档引用的路径和测试示例必须存在，Java 包布局符合约定；命中计划触发条件或改了源码的变更，
   # 同一批里必须有计划或日记。按本次 push 或 PR 的变更范围判定，检查脚本的自测也在这里跑。
   docs:
