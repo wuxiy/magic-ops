@@ -16,6 +16,8 @@ public final class PushProtocol {
 
     /** Runtime 下线端点路径（切片 33-d）。Console 推送下线指令到此路径。 */
     public static final String PACKAGE_DEACTIVATE_PATH = "/api/packages/deactivate";
+    /** 回滚端点（切片 52）：重新激活上一个已签名包。 */
+    public static final String PACKAGE_ROLLBACK_PATH = "/api/packages/rollback";
 
     private PushProtocol() {
     }

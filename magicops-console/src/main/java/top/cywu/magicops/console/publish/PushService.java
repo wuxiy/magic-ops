@@ -65,6 +65,29 @@ public class PushService {
     }
 
     /**
+     * 向 Runtime 推送回滚指令（切片 52）。Runtime 重新验签并激活上一个已签名包。
+     *
+     * @return 回滚到的包版本；失败或没有可回滚的包时返回 null
+     */
+    public String rollback(String runtimeUrl, String operator, String reason) {
+        try {
+            String body = new com.fasterxml.jackson.databind.ObjectMapper()
+                    .writeValueAsString(java.util.Map.of(
+                            "operator", operator != null ? operator : "unknown",
+                            "reason", reason != null ? reason : "未提供"));
+            String response = postWithSecretForBody(runtimeUrl + PushProtocol.PACKAGE_ROLLBACK_PATH, body, "package_rollback");
+            if (response == null) {
+                return null;
+            }
+            var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response);
+            return node.hasNonNull("version") ? node.get("version").asText() : null;
+        } catch (Exception e) {
+            log.error("package_rollback_failed runtime={}", runtimeUrl, e);
+            return null;
+        }
+    }
+
+    /**
      * 携带共享密钥向 Runtime 发送 POST 请求。
      *
      * @param fullPath 完整 URL（含路径）
@@ -72,6 +95,29 @@ public class PushService {
      * @param logTag   日志标签
      * @return 2xx 响应视为成功
      */
+    /** 与 {@link #postWithSecret} 相同，但返回响应体（回滚需要从响应里取版本号）。 */
+    private String postWithSecretForBody(String fullPath, String body, String logTag) {
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder()
+                    .uri(URI.create(fullPath))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+            if (!pushSecret.isBlank()) {
+                builder.header("X-Push-Secret", pushSecret);
+            }
+            HttpResponse<String> response = httpClient.send(builder.build(),
+                    HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() / 100 != 2) {
+                log.warn("{}_rejected status={} body={}", logTag, response.statusCode(), response.body());
+                return null;
+            }
+            return response.body();
+        } catch (Exception e) {
+            log.error("{}_failed url={}", logTag, fullPath, e);
+            return null;
+        }
+    }
+
     private boolean postWithSecret(String fullPath, String body, String logTag) {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()

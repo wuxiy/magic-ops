@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # MagicOps E2E 闭环测试脚本
 # 验证：创建脚本 → 调试 → 提交 → 自审自批拒绝（切片 31）→ 审批 → 签名 → 推送（共享密钥认证，切片 32）→ Runtime 验签加载
-#       → Console 发布审计（切片 39）→ 执行 → 审计 → 下线（切片 38/39）→ 下线后拒绝执行
+#       → Console 发布审计（切片 39）→ 发布历史落库（publish_packages）→ 执行 → 审计 → 下线（切片 38/39）→ 下线后拒绝执行
 #
 # 前置条件：
 #   1. mvn install -DskipTests 已完成
@@ -166,6 +166,21 @@ SIGNED_CNT=$(audit_count "$AUDIT_RESP" PACKAGE_SIGNED)
 PUSHED_CNT=$(audit_count "$AUDIT_RESP" PACKAGE_PUSHED)
 if [ "$SIGNED_CNT" -ge 1 ] && [ "$PUSHED_CNT" -ge 1 ]; then pass "Console audit has PACKAGE_SIGNED + PACKAGE_PUSHED (operator=admin)"; else fail "Console audit missing publish events: signed=$SIGNED_CNT pushed=$PUSHED_CNT"; fi
 
+step "Step 8c: Console 发布历史落库（publish_packages）"
+HISTORY_RESP=$(curl -s -u $AUTH "$CONSOLE_URL/api/publish?page=0&size=1")
+HISTORY_CHECK=$(echo "$HISTORY_RESP" | python3 -c "
+import sys, json
+r = json.load(sys.stdin)['content'][0]
+required = ['projectCode', 'environment', 'packageVersion', 'publishedBy',
+            'publishedAt', 'keyId', 'signAlg', 'metadataHash', 'policyHash']
+missing = [f for f in required if not r.get(f)]
+ok = r.get('status') == 'SUCCESS' and not missing \
+     and r.get('environment') == 'development' and r.get('publishedBy') == 'admin'
+print('ok' if ok else 'bad: status=%s missing=%s env=%s by=%s'
+      % (r.get('status'), ','.join(missing), r.get('environment'), r.get('publishedBy')))" \
+     2>/dev/null || echo "bad: empty history")
+if [ "$HISTORY_CHECK" = "ok" ]; then pass "Publish history recorded: SUCCESS with manifest-consistent fields"; else fail "Publish history check: $HISTORY_CHECK"; fi
+
 step "Step 9: Runtime 脚本引用执行查询 (切片 34)"
 QUERY_RESP=$(curl -s -u runtime:runtime -X POST "$RUNTIME_URL/api/query" \
   -H "Content-Type: application/json" \
@@ -197,6 +212,20 @@ QR3=$(curl -s -u runtime:runtime -X POST "$RUNTIME_URL/api/query" \
   -H "Content-Type: application/json" -d "{\"scriptId\":\"$SCRIPT_ID\",\"traceId\":\"e2e-trace-003\"}")
 QR3_ERR=$(echo "$QR3" | python3 -c "import sys,json; print(json.load(sys.stdin).get('error',''))" 2>/dev/null || echo "")
 if echo "$QR3_ERR" | grep -q "没有已激活"; then pass "Query rejected after deactivate"; else fail "Query should be rejected after deactivate: $QR3"; fi
+
+step "Step 14: 重新发布新版本 + 回滚到上一版本 (切片 52)"
+PUB2=$(curl -s -u $AUTH -X POST "$CONSOLE_URL/api/scripts/publish" \
+  -H "Content-Type: application/json" -d "{\"scriptIds\":[$SCRIPT_ID],\"environment\":\"development\"}")
+PUB2_ST=$(echo "$PUB2" | python3 -c "import sys,json; print(json.load(sys.stdin).get('status',''))" 2>/dev/null || echo "")
+if [ "$PUB2_ST" = "published" ]; then pass "New version published"; else fail "Republish failed: $PUB2"; fi
+RB=$(curl -s -u $AUTH -X POST "$CONSOLE_URL/api/scripts/rollback" \
+  -H "Content-Type: application/json" -d "{\"reason\":\"E2E 回滚验证\"}")
+RB_ST=$(echo "$RB" | python3 -c "import sys,json; print(json.load(sys.stdin).get('status',''))" 2>/dev/null || echo "")
+if [ "$RB_ST" = "rolled_back" ]; then pass "Rolled back to previous signed package: $(echo "$RB" | python3 -c "import sys,json; print(json.load(sys.stdin).get('version',''))" 2>/dev/null)"; else fail "Rollback failed: $RB"; fi
+QR4=$(curl -s -u runtime:runtime -X POST "$RUNTIME_URL/api/query" \
+  -H "Content-Type: application/json" -d "{\"scriptId\":\"$SCRIPT_ID\",\"traceId\":\"e2e-trace-004\"}")
+QR4_ROWS=$(echo "$QR4" | python3 -c "import sys,json; print(json.load(sys.stdin).get('resultSize',0))" 2>/dev/null || echo 0)
+if [ "$QR4_ROWS" -ge 1 ]; then pass "Query works again after rollback: rows=$QR4_ROWS"; else fail "Query should work after rollback: $QR4"; fi
 
 # 总结
 echo ""

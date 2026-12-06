@@ -178,8 +178,39 @@ public class ScriptController {
     }
 
     /**
+     * 回滚到上一个已签名发布包（切片 52，A8）。向 Runtime 推送回滚指令，
+     * Runtime 对上一个包重新验签并激活；Console 只写审计和返回结果，不落任何本地状态。
+     * 下线（deactivate）是把包停掉，回滚是把上一个包换上来，两者是不同的受控动作。
+     */
+    @PostMapping("/rollback")
+    @PreAuthorize("hasAuthority('" + Permissions.SCRIPT_ROLLBACK + "')")
+    public ResponseEntity<Map<String, Object>> rollback(@RequestBody Map<String, Object> request) {
+        try {
+            String operator = CurrentActor.username();
+            String reason = request.get("reason") != null ? (String) request.get("reason") : "未提供";
+
+            String toVersion = pushService.rollback(runtimeUrl, operator, reason);
+            if (toVersion == null) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                        "status", "rollback_unavailable",
+                        "runtimeUrl", runtimeUrl,
+                        "message", "没有激活包或没有可回滚的已签名包"));
+            }
+            return ResponseEntity.ok(Map.of(
+                    "status", "rolled_back",
+                    "version", toVersion,
+                    "operator", operator,
+                    "reason", reason,
+                    "runtimeUrl", runtimeUrl));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                    "status", "error", "message", e.getMessage()));
+        }
+    }
+
+    /**
      * 下线当前激活的发布包（切片 38）。向 Runtime 推送下线指令，
-     * Runtime 清空激活包并拒绝脚本执行。回滚不走此端点--回滚是重新发布上一个已签名包。
+     * Runtime 清空激活包并拒绝脚本执行。回滚不走此端点--回滚走 /rollback。
      */
     @PostMapping("/deactivate")
     @PreAuthorize("hasAuthority('" + Permissions.SCRIPT_PUBLISH + "')")

@@ -67,6 +67,29 @@ public class PackageReceiveController {
      *
      * <p>由 Console 推送，受共享密钥认证保护。下线后 Runtime 拒绝脚本执行。
      */
+    /**
+     * 回滚到上一个已签名发布包（切片 52）。与收包和下线一样，只接受 Console 的推送协议，
+     * 由共享密钥过滤器保护。回滚是重新验签激活，不是从磁盘捡回旧文件。
+     */
+    @PostMapping("/rollback")
+    public ResponseEntity<Map<String, Object>> rollback(@RequestBody Map<String, Object> body) {
+        String operator = body.getOrDefault("operator", "unknown").toString();
+        String reason = body.getOrDefault("reason", "未提供").toString();
+        String toVersion = verificationService.rollback(operator, reason);
+        if (toVersion == null) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "status", "rollback_unavailable",
+                    "message", "没有激活包或没有可回滚的已签名包",
+                    "timestamp", Instant.now().toString()));
+        }
+        return ResponseEntity.ok(Map.of(
+                "status", "rolled_back",
+                "version", toVersion,
+                "operator", operator,
+                "reason", reason,
+                "timestamp", Instant.now().toString()));
+    }
+
     @PostMapping("/deactivate")
     public ResponseEntity<Map<String, Object>> deactivate(@RequestBody Map<String, Object> body) {
         String operator = body.getOrDefault("operator", "unknown").toString();
