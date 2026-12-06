@@ -37,7 +37,7 @@ class QueryExecutionServiceTest {
         auditService = new AuditService();
         signingService = new SigningService();
         dataSourceManager = new DynamicDataSourceManager();
-        queryService = new QueryExecutionService(sqlGuardService, auditService, dataSourceManager);
+        queryService = new QueryExecutionService(sqlGuardService, auditService, dataSourceManager, signingService);
 
         KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
         gen.initialize(2048);
@@ -51,6 +51,67 @@ class QueryExecutionServiceTest {
             stmt.execute("MERGE INTO patients VALUES (2, 'Bob', 25)");
             stmt.execute("MERGE INTO patients VALUES (3, 'Charlie', 35)");
         }
+    }
+
+    // ---- 切片 45（C2）：执行审计的调用方、请求 IP 与内容 hash ----
+
+    @Test
+    void executionAudit_carriesCallerRequestIpAndContentHash() {
+        PublishPackage pkg = buildPackage("SELECT * FROM patients WHERE id = 1");
+        String sql = "SELECT * FROM patients WHERE id = 1";
+        String traceId = UUID.randomUUID().toString();
+        RequestCaller caller = new RequestCaller("integration-system", "10.90.0.7");
+
+        QueryExecutionResult result = queryService.executeQuery(pkg, sql, traceId, "script-001", true, caller);
+
+        assertTrue(result.success());
+        var records = auditService.findByEntity("ScriptExecution", "script-001");
+        assertEquals(1, records.size());
+        var details = records.get(0).details();
+        assertEquals("integration-system", details.get("caller"), "审计应记录调用方");
+        assertEquals("10.90.0.7", details.get("requestIp"), "审计应记录请求 IP");
+        assertEquals("integration-system", records.get(0).operator(), "审计操作人是调用方");
+        assertEquals(signingService.hashScriptContent(sql), details.get("contentHash"), "审计应记录 SQL 内容 hash");
+        assertEquals("default", details.get("datasource"));
+        assertNotNull(details.get("sqlSummary"), "SQL 摘要仍然保留");
+    }
+
+    @Test
+    void executionAudit_withoutCaller_fallsBackToPublisherAndOmitsFields() {
+        PublishPackage pkg = buildPackage("SELECT count(*) FROM patients");
+        String sql = "SELECT count(*) FROM patients";
+        String traceId = UUID.randomUUID().toString();
+
+        QueryExecutionResult result = queryService.executeQuery(pkg, sql, traceId);
+
+        assertTrue(result.success());
+        var record = auditService.findByEntity("ScriptExecution", "script-001").get(0);
+        assertEquals(pkg.manifest().publishedBy(), record.operator(), "没有调用方信息时回退为发布人");
+        assertNull(record.details().get("caller"), "没有调用方时不留空字段");
+        assertNull(record.details().get("requestIp"));
+        assertEquals(signingService.hashScriptContent(sql), record.details().get("contentHash"),
+                "内容 hash 不依赖请求上下文");
+    }
+
+    @Test
+    void executionAudit_onFailure_carriesTheSameCallerFields() {
+        PublishPackage pkg = buildPackage("SELECT * FROM patients WHERE id = 1");
+        String rejectedSql = "UPDATE patients SET age = 1";
+        RequestCaller caller = new RequestCaller("integration-system", "10.90.0.7");
+
+        QueryExecutionResult result = queryService.executeQuery(pkg, rejectedSql,
+                UUID.randomUUID().toString(), "script-001", true, caller);
+
+        assertFalse(result.success(), "只读 SQL Guard 应拒绝 UPDATE");
+        var record = auditService.findByEntity("ScriptExecution", "script-001").get(0);
+        assertEquals("integration-system", record.details().get("caller"));
+        assertEquals("10.90.0.7", record.details().get("requestIp"));
+        assertEquals(signingService.hashScriptContent(rejectedSql), record.details().get("contentHash"));
+    }
+
+    @Test
+    void requestCaller_isAbsentOutsideHttpRequests() {
+        assertEquals(RequestCaller.absent(), RequestCaller.current());
     }
 
     @Test

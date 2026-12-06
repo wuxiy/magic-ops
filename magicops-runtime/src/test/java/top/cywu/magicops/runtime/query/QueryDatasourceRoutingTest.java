@@ -32,7 +32,7 @@ class QueryDatasourceRoutingTest {
         AuditService auditService = new AuditService();
         SigningService signingService = new SigningService();
         dataSourceManager = new DynamicDataSourceManager();
-        queryService = new QueryExecutionService(sqlGuardService, auditService, dataSourceManager);
+        queryService = new QueryExecutionService(sqlGuardService, auditService, dataSourceManager, signingService);
 
         // 注册一个业务数据源（模拟 DataSourceSyncService 同步）
         dataSourceManager.registerDataSource("business-his",

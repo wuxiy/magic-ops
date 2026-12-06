@@ -7,7 +7,10 @@ import top.cywu.magicops.audit.model.AuditEventType;
 import top.cywu.magicops.audit.model.AuditRecord;
 import top.cywu.magicops.audit.service.AuditService;
 import top.cywu.magicops.runtime.datasource.DynamicDataSourceManager;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import top.cywu.magicops.sign.model.PublishPackage;
+import top.cywu.magicops.sign.SigningService;
 import top.cywu.magicops.sqlguard.SqlGuardService;
 import top.cywu.magicops.sqlguard.model.SqlGuardResult;
 
@@ -37,13 +40,16 @@ public class QueryExecutionService {
     private final SqlGuardService sqlGuardService;
     private final AuditService auditService;
     private final DynamicDataSourceManager dataSourceManager;
+    private final SigningService signingService;
 
     public QueryExecutionService(SqlGuardService sqlGuardService,
                                  AuditService auditService,
-                                 DynamicDataSourceManager dataSourceManager) {
+                                 DynamicDataSourceManager dataSourceManager,
+                                 SigningService signingService) {
         this.sqlGuardService = sqlGuardService;
         this.auditService = auditService;
         this.dataSourceManager = dataSourceManager;
+        this.signingService = signingService;
     }
 
     /**
@@ -56,8 +62,8 @@ public class QueryExecutionService {
      */
     public QueryExecutionResult executeQuery(PublishPackage pkg, String sql, String traceId) {
         // 遗留直连路径：default 数据源，不做脚本路由与数据源权限校验（scriptId=null）。
-        // 生产入口 QueryController 走下方 5 参重载（routeByScript=true）。
-        return executeQueryInternal(pkg, sql, traceId, DEFAULT_DATASOURCE, null);
+        // 生产入口 QueryController 走 5 参重载（routeByScript=true）。
+        return executeQueryInternal(pkg, sql, traceId, DEFAULT_DATASOURCE, null, RequestCaller.absent());
     }
 
     /**
@@ -75,12 +81,23 @@ public class QueryExecutionService {
      */
     public QueryExecutionResult executeQuery(PublishPackage pkg, String sql, String traceId, String scriptId,
                                              boolean routeByScript) {
+        return executeQuery(pkg, sql, traceId, scriptId, routeByScript, RequestCaller.current());
+    }
+
+    /**
+     * 按脚本声明的数据源路由执行查询，审计带上调用方与请求 IP。
+     *
+     * @param caller 调用方信息；null 时按“未提供”处理（遗留调用方）
+     */
+    public QueryExecutionResult executeQuery(PublishPackage pkg, String sql, String traceId, String scriptId,
+                                             boolean routeByScript, RequestCaller caller) {
         String datasource = resolveScriptDatasource(pkg, scriptId);
-        return executeQueryInternal(pkg, sql, traceId, datasource, scriptId);
+        return executeQueryInternal(pkg, sql, traceId, datasource, scriptId,
+                caller == null ? RequestCaller.absent() : caller);
     }
 
     private QueryExecutionResult executeQueryInternal(PublishPackage pkg, String sql, String traceId,
-                                                     String dataSourceName, String scriptId) {
+                                                     String dataSourceName, String scriptId, RequestCaller caller) {
         long startTime = System.currentTimeMillis();
 
         // 从发布包中查找脚本信息
@@ -100,7 +117,7 @@ public class QueryExecutionService {
             if (dsViolation != null) {
                 QueryExecutionResult result = QueryExecutionResult.failure(
                         traceId, resolvedScriptId, scriptVersion, sqlSummary, elapsed(startTime), dsViolation);
-                writeExecutionAudit(pkg, result);
+                writeExecutionAudit(pkg, result, dataSourceName, caller, sql);
                 return result;
             }
         }
@@ -112,7 +129,7 @@ public class QueryExecutionService {
                 String errorMsg = "SQL Guard 拒绝: " + guardResult.reason();
                 QueryExecutionResult result = QueryExecutionResult.failure(
                         traceId, resolvedScriptId, scriptVersion, sqlSummary, elapsed(startTime), errorMsg);
-                writeExecutionAudit(pkg, result);
+                writeExecutionAudit(pkg, result, dataSourceName, caller, sql);
                 return result;
             }
 
@@ -121,7 +138,7 @@ public class QueryExecutionService {
             if (tableViolation != null) {
                 QueryExecutionResult result = QueryExecutionResult.failure(
                         traceId, resolvedScriptId, scriptVersion, sqlSummary, elapsed(startTime), tableViolation);
-                writeExecutionAudit(pkg, result);
+                writeExecutionAudit(pkg, result, dataSourceName, caller, sql);
                 return result;
             }
 
@@ -132,7 +149,7 @@ public class QueryExecutionService {
             if (!queryResult.success()) {
                 QueryExecutionResult result = QueryExecutionResult.failure(
                         traceId, resolvedScriptId, scriptVersion, sqlSummary, elapsed(startTime), queryResult.errorMessage());
-                writeExecutionAudit(pkg, result);
+                writeExecutionAudit(pkg, result, dataSourceName, caller, sql);
                 return result;
             }
 
@@ -143,7 +160,7 @@ public class QueryExecutionService {
                     traceId, resolvedScriptId, scriptVersion, sqlSummary, resultSize, elapsed(startTime));
 
             // 5. 写入执行审计
-            writeExecutionAudit(pkg, result);
+            writeExecutionAudit(pkg, result, dataSourceName, caller, sql);
 
             log.info("query_executed traceId={} scriptId={} datasource={} resultSize={} durationMs={}",
                     traceId, resolvedScriptId, dataSourceName, resultSize, result.durationMs());
@@ -152,7 +169,7 @@ public class QueryExecutionService {
         } catch (Exception e) {
             QueryExecutionResult result = QueryExecutionResult.failure(
                     traceId, resolvedScriptId, scriptVersion, sqlSummary, elapsed(startTime), e.getMessage());
-            writeExecutionAudit(pkg, result);
+            writeExecutionAudit(pkg, result, dataSourceName, caller, sql);
             throw e;
         }
     }
@@ -244,12 +261,22 @@ public class QueryExecutionService {
         return null;
     }
 
-    private void writeExecutionAudit(PublishPackage pkg, QueryExecutionResult result) {
+    private void writeExecutionAudit(PublishPackage pkg, QueryExecutionResult result, String dataSourceName,
+                                     RequestCaller caller, String sql) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("traceId", result.traceId());
         details.put("scriptId", result.scriptId());
         details.put("scriptVersion", result.scriptVersion());
         details.put("sqlSummary", result.sqlSummary());
+        // 切片 45（C2）：调用方、请求 IP 和内容 hash。发布人是包的签名申请人，不是每一次调用的调用方
+        if (caller.caller() != null) {
+            details.put("caller", caller.caller());
+        }
+        if (caller.remoteAddress() != null) {
+            details.put("requestIp", caller.remoteAddress());
+        }
+        details.put("contentHash", signingService.hashScriptContent(sql));
+        details.put("datasource", dataSourceName);
         details.put("resultSize", result.resultSize());
         details.put("durationMs", result.durationMs());
         details.put("success", result.success());
@@ -263,7 +290,7 @@ public class QueryExecutionService {
                 AuditEventType.SCRIPT_EXECUTED,
                 "ScriptExecution",
                 result.scriptId(),
-                pkg.manifest().publishedBy(),
+                caller.caller() != null ? caller.caller() : pkg.manifest().publishedBy(),
                 details
         ));
     }

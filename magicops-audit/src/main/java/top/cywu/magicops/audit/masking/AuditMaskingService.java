@@ -1,73 +1,31 @@
 package top.cywu.magicops.audit.masking;
 
 import org.springframework.stereotype.Service;
+import top.cywu.magicops.core.masking.SensitiveDataMasker;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * 审计脱敏服务。对敏感数据进行遮蔽后再写入审计存储。
  *
- * <p>脱敏规则：
- * <ul>
- *   <li>身份证号：110101********1234</li>
- *   <li>手机号：138****1234</li>
- *   <li>密码/token/secret/privateKey：全部替换为 ***</li>
- *   <li>数据库连接串：隐藏密码部分</li>
- * </ul>
+ * <p>规则只有一份，在 {@link SensitiveDataMasker}：按字段名整值遮蔽（凭据、患者姓名、地址、医保卡号、
+ * 就诊卡号），按文本模式遮蔽身份证号、手机号、连接串里的密码和 {@code token=...} 一类凭据。
+ * details 里的嵌套 Map 和 List 逐层处理。
  */
 @Service
 public class AuditMaskingService {
-
-    private static final Pattern PHONE_PATTERN = Pattern.compile("(?<!\\d)(\\d{3})\\d{4}(\\d{4})(?!\\d)");
-    private static final Pattern ID_CARD_PATTERN = Pattern.compile("(?<!\\d)(\\d{6})\\d{8}(\\d{4})(?!\\d)");
-    private static final Pattern DB_URL_PASSWORD = Pattern.compile("password=[^&;\\s]*", Pattern.CASE_INSENSITIVE);
-
-    /** 敏感 key 名称（小写匹配）。 */
-    private static final String[] SENSITIVE_KEYS = {
-            "password", "token", "secret", "privatekey", "private_key",
-            "apikey", "api_key", "credential", "authorization"
-    };
 
     /**
      * 对文本进行脱敏。
      */
     public String mask(String text) {
-        if (text == null) return null;
-        String result = ID_CARD_PATTERN.matcher(text).replaceAll("$1********$2");
-        result = PHONE_PATTERN.matcher(result).replaceAll("$1****$2");
-        result = DB_URL_PASSWORD.matcher(result).replaceAll("password=***");
-        return result;
+        return SensitiveDataMasker.maskText(text);
     }
 
     /**
-     * 对 Map 中的敏感值进行脱敏。敏感 key 的值全部替换为 ***。
+     * 对 details 做脱敏，返回新的 Map，不修改入参。
      */
     public Map<String, Object> maskDetails(Map<String, Object> details) {
-        if (details == null) return null;
-        Map<String, Object> masked = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : details.entrySet()) {
-            String key = entry.getKey();
-            Object value = entry.getValue();
-
-            if (isSensitiveKey(key)) {
-                masked.put(key, "***");
-            } else if (value instanceof String strValue) {
-                masked.put(key, mask(strValue));
-            } else {
-                masked.put(key, value);
-            }
-        }
-        return masked;
-    }
-
-    private boolean isSensitiveKey(String key) {
-        if (key == null) return false;
-        String lower = key.toLowerCase();
-        for (String sensitive : SENSITIVE_KEYS) {
-            if (lower.contains(sensitive)) return true;
-        }
-        return false;
+        return SensitiveDataMasker.maskDetails(details);
     }
 }

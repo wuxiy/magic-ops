@@ -13,7 +13,8 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
+import top.cywu.magicops.core.masking.SensitiveDataMasker;
+
 
 /**
  * 加解密服务。第一阶段支持 AES、HMAC 和脱敏。
@@ -32,8 +33,6 @@ public class CryptoService {
     private final Map<String, byte[]> keyStore = new ConcurrentHashMap<>();
 
     /** 脱敏规则。 */
-    private static final Pattern PHONE_PATTERN = Pattern.compile("(?<!\\d)(\\d{3})\\d{4}(\\d{4})(?!\\d)");
-    private static final Pattern ID_CARD_PATTERN = Pattern.compile("(?<!\\d)(\\d{6})\\d{8}(\\d{4})(?!\\d)");
 
     /**
      * 注册密钥（第一版内存存储）。
@@ -117,18 +116,12 @@ public class CryptoService {
     }
 
     /**
-     * 脱敏处理。对敏感信息进行遮蔽。先匹配身份证（18位），再匹配手机号（11位）。
+     * 脱敏处理。规则与审计、Runtime 响应共用 {@link SensitiveDataMasker}（切片 45）：
+     * 身份证号、手机号、连接串密码、{@code token=...} 一类凭据按文本模式遮蔽。脚本要按字段名遮蔽时，
+     * 由脚本自己按字段取值后再调用本方法，或使用 {@link SensitiveDataMasker#maskValue(Object)}。
      */
     public String mask(String text) {
-        if (text == null) return null;
-
-        // 身份证脱敏（先匹配更长的模式）：110101********1234
-        String result = ID_CARD_PATTERN.matcher(text).replaceAll("$1********$2");
-
-        // 手机号脱敏：138****1234
-        result = PHONE_PATTERN.matcher(result).replaceAll("$1****$2");
-
-        return result;
+        return SensitiveDataMasker.maskText(text);
     }
 
     /**

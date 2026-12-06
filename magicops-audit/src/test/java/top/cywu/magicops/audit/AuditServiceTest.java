@@ -100,6 +100,29 @@ class AuditServiceTest {
     }
 
     @Test
+    void maskDetails_patientIdentityAndNestedValues() {
+        Map<String, Object> details = Map.of(
+                "scriptId", "1",
+                "patientName", "张三",
+                "医保卡号", "YB-0001",
+                "patient", Map.of("medicalCardNo", "MZ001", "address", "北京市海淀区", "age", 30),
+                "note", "电话 13812341234，password=secret123"
+        );
+
+        Map<String, Object> masked = maskingService.maskDetails(details);
+
+        assertEquals("***", masked.get("patientName"), "患者姓名整值遮蔽");
+        assertEquals("***", masked.get("医保卡号"), "医保卡号整值遮蔽");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> patient = (Map<String, Object>) masked.get("patient");
+        assertEquals("***", patient.get("medicalCardNo"), "嵌套层里的就诊卡号也要遮蔽");
+        assertEquals("***", patient.get("address"));
+        assertEquals(30, patient.get("age"));
+        assertEquals("电话 138****1234，password=***", masked.get("note"));
+        assertEquals("1", masked.get("scriptId"));
+    }
+
+    @Test
     void maskDetails_nullInput() {
         assertNull(maskingService.maskDetails(null));
         assertNull(maskingService.mask(null));
