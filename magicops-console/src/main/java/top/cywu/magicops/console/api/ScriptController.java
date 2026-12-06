@@ -17,6 +17,7 @@ import top.cywu.magicops.console.dto.*;
 import top.cywu.magicops.console.entity.ApprovalEntity;
 import top.cywu.magicops.console.entity.ScriptEntity;
 import top.cywu.magicops.console.publish.PackageBuildService;
+import top.cywu.magicops.console.publish.PublishHistoryService;
 import top.cywu.magicops.console.publish.PushService;
 import top.cywu.magicops.console.repository.ScriptRepository;
 import top.cywu.magicops.console.security.CurrentActor;
@@ -37,6 +38,7 @@ public class ScriptController {
     private final ScriptRepository scriptRepository;
     private final PackageBuildService packageBuildService;
     private final PushService pushService;
+    private final PublishHistoryService publishHistoryService;
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
 
@@ -47,11 +49,13 @@ public class ScriptController {
                             ScriptRepository scriptRepository,
                             PackageBuildService packageBuildService,
                             PushService pushService,
+                            PublishHistoryService publishHistoryService,
                             AuditService auditService) {
         this.lifecycleService = lifecycleService;
         this.scriptRepository = scriptRepository;
         this.packageBuildService = packageBuildService;
         this.pushService = pushService;
+        this.publishHistoryService = publishHistoryService;
         this.auditService = auditService;
         this.objectMapper = new ObjectMapper()
                 .registerModule(new JavaTimeModule())
@@ -141,6 +145,8 @@ public class ScriptController {
             boolean pushed = pushService.push(runtimeUrl, packageJson);
 
             if (!pushed) {
+                // 切片 41：推送失败（Runtime 非 2xx 或连不上）落 FAILED 历史，不会留下 SUCCESS
+                publishHistoryService.recordFailure(pkg);
                 return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
                         "status", "push_failed",
                         "runtimeUrl", runtimeUrl));
@@ -152,6 +158,9 @@ public class ScriptController {
                             "environment", environment,
                             "scriptIds", scriptIds,
                             "runtimeUrl", runtimeUrl)));
+
+            // 切片 41：推送成功落 SUCCESS 历史，字段取自已签名 manifest，写在 PACKAGE_PUSHED 审计之后
+            publishHistoryService.recordSuccess(pkg);
 
             return ResponseEntity.ok(Map.of(
                     "status", "published",

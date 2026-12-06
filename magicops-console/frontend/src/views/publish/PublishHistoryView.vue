@@ -8,23 +8,25 @@
       </template>
 
       <el-table :data="tableData" v-loading="loading" stripe border style="width: 100%">
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="packageName" label="发布包" width="200" />
-        <el-table-column prop="version" label="版本" width="120" />
-        <el-table-column prop="environment" label="环境" width="120">
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="projectCode" label="项目" width="110" />
+        <el-table-column prop="packageVersion" label="包版本" width="90" />
+        <el-table-column prop="environment" label="环境" width="110">
           <template #default="{ row }">
             <el-tag :type="envTagType(row.environment)">{{ row.environment }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="status" label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="statusTagType(row.status)">{{ statusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="publishedBy" label="发布人" width="120" />
-        <el-table-column prop="publishedAt" label="发布时间" width="180" />
-        <el-table-column prop="approvalId" label="审批ID" width="100" />
-        <el-table-column prop="note" label="备注" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="publishedBy" label="发布人" width="110" />
+        <el-table-column prop="publishedAt" label="发布时间" width="190" show-overflow-tooltip />
+        <el-table-column prop="keyId" label="签名密钥" width="150" show-overflow-tooltip />
+        <el-table-column prop="signAlg" label="签名算法" width="140" />
+        <el-table-column prop="metadataHash" label="metadataHash" min-width="170" show-overflow-tooltip />
+        <el-table-column prop="policyHash" label="policyHash" min-width="170" show-overflow-tooltip />
       </el-table>
 
       <div class="pagination-wrap">

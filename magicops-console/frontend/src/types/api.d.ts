@@ -80,15 +80,21 @@ export interface KeyEntry {
   expiresAt: string | null
 }
 
-/** Publish/deploy record */
+/** Publish/deploy record (对应后端 PublishPackageEntity / GET /api/publish) */
 export interface PublishRecord {
   id: number
-  packageName: string
-  version: string
+  projectCode: string
   environment: string
-  status: 'SUCCESS' | 'FAILED' | 'ROLLBACK'
+  packageVersion: string
+  runtimeVersion: string | null
   publishedBy: string
   publishedAt: string
-  approvalId: number | null
-  note: string | null
+  keyId: string
+  signAlg: string
+  signature: string
+  metadataHash: string | null
+  policyHash: string | null
+  status: 'SUCCESS' | 'FAILED' | 'ROLLBACK'
+  runtimeResponse: string | null
+  createdAt: string
 }

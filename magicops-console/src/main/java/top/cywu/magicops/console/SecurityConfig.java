@@ -25,6 +25,15 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     /**
+     * SPA 静态资源链匹配模式：Portal、Console、Diagnosis 静态文件和 magic-api 编辑器。
+     * {@link top.cywu.magicops.console.pipeline.RateLimitFilter} 对命中该链的请求不限流、不计数，
+     * 两处共用同一常量以免模式漂移。
+     */
+    public static final String[] SPA_STATIC_CHAIN_PATTERNS = {
+            "/", "/favicon.ico", "/portal/**", "/console/**", "/diagnosis/**", "/magic/**"
+    };
+
+    /**
      * SPA 静态资源链：放行 Portal、Console、Diagnosis 静态文件和 magic-api 编辑器。
      * magic-api 编辑器的认证由 SsoAuthorizationInterceptor 通过 SecurityContext 处理。
      */
@@ -32,7 +41,7 @@ public class SecurityConfig {
     @Order(1)
     public SecurityFilterChain spaFilterChain(HttpSecurity http) throws Exception {
         http
-            .securityMatcher("/", "/favicon.ico", "/portal/**", "/console/**", "/diagnosis/**", "/magic/**")
+            .securityMatcher(SPA_STATIC_CHAIN_PATTERNS)
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 .anyRequest().permitAll()
