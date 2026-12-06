@@ -67,8 +67,8 @@ services:
       DB_NAME: magicops
       DB_USERNAME: magicops
       DB_PASSWORD: ${DB_PASSWORD:?请在 .env 中配置 DB_PASSWORD}
-      # Runtime 验签使用与 Console 相同的密钥材料
-      MAGICOPS_PRIVATE_KEY: ${MAGICOPS_PRIVATE_KEY:?请在 .env 中配置签名私钥 MAGICOPS_PRIVATE_KEY}
+      # Runtime 只持有公钥验签材料（ADR 0001）。签名私钥 MAGICOPS_PRIVATE_KEY 只交给 Console；
+      # 这一条由 make lint 检查，不要给 runtime 服务加回来
       MAGICOPS_PUBLIC_KEY: ${MAGICOPS_PUBLIC_KEY:?请在 .env 中配置签名公钥 MAGICOPS_PUBLIC_KEY}
       MAGICOPS_KEY_ID: ${MAGICOPS_KEY_ID:-magicops-default}
       # 收包端点共享密钥（与 Console 一致），prod 下缺失时收包 fail-closed

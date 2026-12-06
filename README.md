@@ -244,20 +244,20 @@ pkill -f 'magicops-(console|runtime)-0.1.0-SNAPSHOT.jar'
 
 ## 部署配置
 
-根目录 `.env.example` 是 Docker Compose 的配置清单。`prod` profile 缺少签名密钥、数据库密码或 Runtime 密码时会拒绝启动，并指明缺少的变量。
+根目录 `.env.example` 是 Docker Compose 的配置清单。`prod` profile 缺少签名密钥、数据库密码或 Runtime 密码时会拒绝启动，并指明缺少的变量。签名私钥只交给 Console；Runtime 只拿公钥验签。
 
 | 变量 | 必需 | 说明 |
 |---|---:|---|
 | `DB_PASSWORD` | 是 | PostgreSQL、Console 与 Runtime 共用的数据库密码 |
 | `MAGICOPS_ADMIN_PASSWORD` | 是 | 生产环境首次初始化 `admin` 用户的密码 |
-| `MAGICOPS_PRIVATE_KEY` | 是 | Base64 PKCS#8 RSA 私钥 |
-| `MAGICOPS_PUBLIC_KEY` | 是 | Base64 X.509 RSA 公钥，供 Runtime 验签 |
+| `MAGICOPS_PRIVATE_KEY` | 是 | Base64 PKCS#8 RSA 私钥，只传给 Console |
+| `MAGICOPS_PUBLIC_KEY` | 是 | Base64 X.509 RSA 公钥，Console 与 Runtime 都需要 |
 | `MAGICOPS_KEY_ID` | 否 | 签名密钥标识，默认 `magicops-default` |
 | `MAGICOPS_RUNTIME_SHARED_SECRET` | 是 | Console 推送与 Runtime 收包使用的共享密钥 |
 | `RUNTIME_USERNAME` | 否 | Runtime Basic Auth 用户名，默认 `runtime` |
 | `RUNTIME_PASSWORD` | 是 | Runtime Basic Auth 密码 |
 
-Compose 文件只把 `MAGICOPS_PRIVATE_KEY` / `MAGICOPS_PUBLIC_KEY` 传入容器，所以这两个变量在 Compose 部署下必填。不经 Compose、直接以 `prod` profile 运行 JAR 时，可以改用 `MAGICOPS_KEYSTORE_PATH`、`MAGICOPS_KEYSTORE_PASSWORD` 和 `MAGICOPS_KEYSTORE_TYPE` 指定 JKS/PKCS12 文件。
+Compose 文件把 `MAGICOPS_PRIVATE_KEY` 只传给 Console，`MAGICOPS_PUBLIC_KEY` 传给两个服务，所以这两个变量在 Compose 部署下必填。不经 Compose、直接以 `prod` profile 运行 JAR 时，Console 可以改用 `MAGICOPS_KEYSTORE_PATH`、`MAGICOPS_KEYSTORE_PASSWORD` 和 `MAGICOPS_KEYSTORE_TYPE` 指定 JKS/PKCS12 文件；Runtime 只需要公钥。
 
 `DB_PASSWORD` 和 `RUNTIME_PASSWORD` 没有内置默认值。不经 Compose、直接以 `prod` profile 运行 JAR 时，缺少其中任何一个都会在连接数据库之前启动失败。
 

@@ -22,6 +22,9 @@ spring:
 
 # 发布包推送共享密钥（切片 32）。为空且非 prod 时收包端点放行并告警；prod 下 fail-closed。
 magicops:
+  # ADR 0001：Runtime 只持有公钥验签材料。只提供 MAGICOPS_PUBLIC_KEY 即可装配，不需要签名私钥。
+  sign:
+    require-private-key: false
   runtime:
     push-secret: ${MAGICOPS_RUNTIME_SHARED_SECRET:}
 

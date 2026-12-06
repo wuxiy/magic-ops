@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *   <li>环境变量密钥加载（Base64 PKCS8/X509）</li>
  *   <li>KeyStore（JKS，JDK 标准 keytool 生成）多 keyId 装配与轮换信任</li>
  *   <li>临时密钥仅限显式允许（dev/test）</li>
+ *   <li>仅验签装配（切片 44，ADR 0001）：只提供公钥的进程不持有私钥，也不回退到临时密钥</li>
  * </ul>
  */
 class KeyProviderTest {
@@ -134,6 +135,71 @@ class KeyProviderTest {
 
         assertThrows(IllegalStateException.class,
                 () -> new KeyProvider("", "", ks.toString(), "wrong-password", "JKS", "", true));
+    }
+
+    // ---- 仅验签装配（切片 44：Runtime 不持有签名私钥） ----
+
+    private static KeyPair rsaKeyPair() throws Exception {
+        KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
+        gen.initialize(2048);
+        return gen.generateKeyPair();
+    }
+
+    @Test
+    void publicKeyOnly_assemblesWithoutPrivateKey_whenNotRequired() throws Exception {
+        KeyPair pair = rsaKeyPair();
+        String pub = Base64.getEncoder().encodeToString(pair.getPublic().getEncoded());
+
+        KeyProvider provider = new KeyProvider("", pub, "", "", "JKS", "runtime-key", false, false);
+
+        assertFalse(provider.hasPrivateKey(), "仅验签的进程不持有私钥");
+        assertEquals("runtime-key", provider.getKeyId());
+        assertEquals(pair.getPublic(), provider.getPublicKey());
+        IllegalStateException ex = assertThrows(IllegalStateException.class, provider::getPrivateKey);
+        assertTrue(ex.getMessage().contains("不能签名"), "取私钥要明确失败: " + ex.getMessage());
+
+        // 用另一把私钥签的数据能验过，说明装配的确实是这把公钥
+        Signature signer = Signature.getInstance("SHA256withRSA");
+        signer.initSign(pair.getPrivate());
+        signer.update("package".getBytes());
+        Signature verifier = Signature.getInstance("SHA256withRSA");
+        verifier.initVerify(provider.getPublicKey());
+        verifier.update("package".getBytes());
+        assertTrue(verifier.verify(signer.sign()));
+    }
+
+    @Test
+    void publicKeyOnly_doesNotFallBackToEphemeralKeys_evenWhenAllowed() throws Exception {
+        String pub = Base64.getEncoder().encodeToString(rsaKeyPair().getPublic().getEncoded());
+
+        KeyProvider provider = new KeyProvider("", pub, "", "", "JKS", "", true, false);
+
+        assertFalse(provider.hasPrivateKey(), "提供了公钥就不能再生成临时密钥对");
+        assertThrows(IllegalStateException.class, provider::getPrivateKey);
+    }
+
+    @Test
+    void publicKeyOnly_failsFast_whenPrivateKeyIsRequired() throws Exception {
+        String pub = Base64.getEncoder().encodeToString(rsaKeyPair().getPublic().getEncoded());
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> new KeyProvider("", pub, "", "", "JKS", "", true));
+        assertTrue(ex.getMessage().contains("签名私钥缺失"),
+                "签名侧（Console）缺省要求私钥，缺了就启动失败: " + ex.getMessage());
+        assertThrows(IllegalStateException.class, () -> new KeyProvider("", pub, "", "", "JKS", "", false, true));
+    }
+
+    @Test
+    void privateKeyWithoutPublicKey_failsFast() throws Exception {
+        String priv = Base64.getEncoder().encodeToString(rsaKeyPair().getPrivate().getEncoded());
+
+        assertThrows(IllegalStateException.class, () -> new KeyProvider(priv, "", "", "", "JKS", "", false, false));
+    }
+
+    @Test
+    void invalidPublicKey_failsFast_inVerifyOnlyMode() {
+        assertThrows(IllegalStateException.class,
+                () -> new KeyProvider("", "not-a-key", "", "", "JKS", "", false, false));
     }
 
     /**
