@@ -54,6 +54,10 @@ public class ResourcePermissionService {
         if (auth == null || !auth.isAuthenticated()) {
             return false;
         }
+        // 没有具体资源（如“列出全部”的查询）：不做资源级放行，按全局权限走
+        if (resourceId == null || "null".equals(resourceId) || resourceId.startsWith("#")) {
+            return true;
+        }
 
         // PLATFORM_ADMIN 直接放行
         if (auth.getAuthorities().stream()

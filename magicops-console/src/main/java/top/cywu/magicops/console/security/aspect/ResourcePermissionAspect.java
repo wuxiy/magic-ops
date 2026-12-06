@@ -12,10 +12,15 @@ import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
+import top.cywu.magicops.audit.model.AuditEventType;
+import top.cywu.magicops.audit.model.AuditRecord;
+import top.cywu.magicops.audit.service.AuditService;
+import top.cywu.magicops.core.model.Permissions;
 import top.cywu.magicops.console.security.annotation.ResourcePermission;
 import top.cywu.magicops.console.service.security.ResourcePermissionService;
 
 import java.lang.reflect.Method;
+import java.util.Map;
 
 /**
  * 资源级权限 AOP 切面。拦截 {@link ResourcePermission} 注解的方法，
@@ -26,11 +31,13 @@ import java.lang.reflect.Method;
 public class ResourcePermissionAspect {
 
     private final ResourcePermissionService permissionService;
+    private final AuditService auditService;
     private final ExpressionParser parser = new SpelExpressionParser();
     private final ParameterNameDiscoverer nameDiscoverer = new DefaultParameterNameDiscoverer();
 
-    public ResourcePermissionAspect(ResourcePermissionService permissionService) {
+    public ResourcePermissionAspect(ResourcePermissionService permissionService, AuditService auditService) {
         this.permissionService = permissionService;
+        this.auditService = auditService;
     }
 
     @Around("@annotation(resourcePermission)")
@@ -43,6 +50,10 @@ public class ResourcePermissionAspect {
         String resourceId = resolveResourceId(joinPoint, resourcePermission.resourceId());
 
         if (!permissionService.hasPermission(resourceType, resourceId, permission)) {
+            auditService.write(AuditRecord.of(AuditEventType.ACCESS_DENIED, resourceType, resourceId,
+                    currentOperator(),
+                    Map.of("resourceType", resourceType, "resourceId", resourceId,
+                            "permission", permission, "authority", Permissions.PROJECT_MANAGE)));
             throw new AccessDeniedException(
                     String.format("资源权限不足: type=%s, id=%s, permission=%s",
                             resourceType, resourceId, permission));
@@ -86,5 +97,11 @@ public class ResourcePermissionAspect {
             }
         } catch (Exception ignored) {}
         return null;
+    }
+
+    /** 拒绝审计的操作人取当前登录用户。 */
+    private static String currentOperator() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.isAuthenticated() ? auth.getName() : "system";
     }
 }

@@ -9,6 +9,7 @@ import top.cywu.magicops.console.entity.config.ProjectEntity;
 import top.cywu.magicops.console.repository.config.DataSourceRepository;
 import top.cywu.magicops.console.repository.config.ProjectRepository;
 import top.cywu.magicops.core.model.Permissions;
+import top.cywu.magicops.console.security.annotation.ResourcePermission;
 
 import java.time.Instant;
 import java.util.List;
@@ -32,6 +33,7 @@ public class DataSourceController {
     }
 
     @GetMapping
+    @ResourcePermission(resourceType = "project", resourceId = "#projectId", permission = "datasource:manage")
     public ResponseEntity<List<DataSourceEntity>> list(@RequestParam(required = false) Long projectId) {
         List<DataSourceEntity> sources = projectId != null
                 ? repository.findByProjectId(projectId)
