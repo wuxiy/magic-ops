@@ -158,7 +158,12 @@ class HttpAdapterServiceTest {
         byte[] normalizedScript = CanonicalJson.normalizeScript("http.call('his-system', '/api/patients')");
         String contentHash = signingService.sha256Hex(normalizedScript);
 
-        Map<String, Object> metadata = Map.of("routeMapping", List.of());
+        Map<String, Object> metadata = new java.util.LinkedHashMap<>();
+        metadata.put("routeMapping", List.of());
+        metadata.put("datasourcePermissions", List.of(Map.of("datasource", "default", "tables", List.of())));
+        metadata.put("httpTargetPermissions", List.of(Map.of("targetId", "none", "scopes", "adapter")));
+        metadata.put("keyRefPermissions", List.of(Map.of("keyId", "none")));
+        metadata.put("approvals", List.of(Map.of("scriptId", "script-001", "decision", "APPROVED")));
         String metadataHash = signingService.hashMetadata(metadata);
         Map<String, Object> policy = Map.of();
 

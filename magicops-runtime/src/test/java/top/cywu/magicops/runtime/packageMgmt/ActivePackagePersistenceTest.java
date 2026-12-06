@@ -13,6 +13,7 @@ import top.cywu.magicops.sign.model.PublishPackage;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -102,7 +103,13 @@ class ActivePackagePersistenceTest {
         byte[] normalized = CanonicalJson.normalizeScript(content);
         String contentHash = signingService.sha256Hex(normalized);
 
-        Map<String, Object> metadata = Map.of("routeMapping", List.of());
+        // 切片 46：满足 A5/A6 校验的最小元数据
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("routeMapping", List.of());
+        metadata.put("datasourcePermissions", List.of(Map.of("datasource", "default", "tables", List.of())));
+        metadata.put("httpTargetPermissions", List.of(Map.of("targetId", "none", "scopes", "adapter")));
+        metadata.put("keyRefPermissions", List.of(Map.of("keyId", "none")));
+        metadata.put("approvals", List.of(Map.of("scriptId", "1", "decision", "APPROVED")));
         String metadataHash = signingService.hashMetadata(metadata);
         Map<String, Object> policy = Map.of();
 

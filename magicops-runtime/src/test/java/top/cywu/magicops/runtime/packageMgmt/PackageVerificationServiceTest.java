@@ -64,7 +64,7 @@ class PackageVerificationServiceTest {
         byte[] normalized = CanonicalJson.normalizeScript(originalContent);
         String wrongHash = signingService.sha256Hex("wrong content".getBytes());
 
-        Map<String, Object> metadata = Map.of("routeMapping", List.of());
+        Map<String, Object> metadata = validMetadata();
         String metadataHash = signingService.hashMetadata(metadata);
 
         PackageManifest manifest = new PackageManifest(
@@ -105,6 +105,45 @@ class PackageVerificationServiceTest {
                 () -> verificationService.verifyAndActivate(pkg));
     }
 
+    // ---- 切片 46：A4/A5/A6 的加载期拒绝规则 ----
+
+    @Test
+    void rejectsRuntimeVersionIncompatible() {
+        PublishPackage pkg = buildPackageWith(ENVIRONMENT, KEY_ID, "2.0.0");
+        PackageRejectedException ex = assertThrows(PackageRejectedException.class,
+                () -> verificationService.verifyAndActivate(pkg));
+        assertTrue(ex.getMessage().contains("版本不兼容"), ex.getMessage());
+    }
+
+    @Test
+    void rejectsMissingApprovalProof() {
+        // metadata 里的审批凭据不是 APPROVED
+        PublishPackage pkg = mutatePackage(m -> {
+            List<Map<String, Object>> approvals = new ArrayList<>();
+            approvals.add(Map.of("scriptId", "1", "decision", "REJECTED"));
+            m.put("approvals", approvals);
+        });
+        PackageRejectedException ex = assertThrows(PackageRejectedException.class,
+                () -> verificationService.verifyAndActivate(pkg));
+        assertTrue(ex.getMessage().contains("状态不允许发布"), ex.getMessage());
+    }
+
+    @Test
+    void rejectsMissingResourcePermissionMetadata() {
+        PublishPackage pkg = mutatePackage(m -> m.remove("httpTargetPermissions"));
+        PackageRejectedException ex = assertThrows(PackageRejectedException.class,
+                () -> verificationService.verifyAndActivate(pkg));
+        assertTrue(ex.getMessage().contains("httpTargetPermissions"), ex.getMessage());
+    }
+
+    @Test
+    void rejectsIllegalRiskLevel() {
+        PublishPackage pkg = rebuildPackageWithRiskLevel("EXTREME");
+        PackageRejectedException ex = assertThrows(PackageRejectedException.class,
+                () -> verificationService.verifyAndActivate(pkg));
+        assertTrue(ex.getMessage().contains("风险等级"), ex.getMessage());
+    }
+
     @Test
     void loadAuditWritten() {
         PublishPackage pkg = buildValidPackage();
@@ -122,6 +161,17 @@ class PackageVerificationServiceTest {
         assertTrue(hasCriticalAudit, "加载审计应为关键审计");
     }
 
+    /** 切片 46：满足 A5/A6 校验的最小元数据。 */
+    private static Map<String, Object> validMetadata() {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("routeMapping", List.of());
+        metadata.put("datasourcePermissions", List.of(Map.of("datasource", "default", "tables", List.of())));
+        metadata.put("httpTargetPermissions", List.of(Map.of("targetId", "none", "scopes", "adapter")));
+        metadata.put("keyRefPermissions", List.of(Map.of("keyId", "none")));
+        metadata.put("approvals", List.of(Map.of("scriptId", "1", "decision", "APPROVED")));
+        return metadata;
+    }
+
     private PublishPackage buildValidPackage() {
         return buildPackageWithEnvironment(ENVIRONMENT);
     }
@@ -135,16 +185,20 @@ class PackageVerificationServiceTest {
     }
 
     private PublishPackage buildPackageWith(String environment, String keyId) {
+        return buildPackageWith(environment, keyId, "0.1.0");
+    }
+
+    private PublishPackage buildPackageWith(String environment, String keyId, String runtimeVersion) {
         String content = "return db.select('SELECT 1')";
         byte[] normalized = CanonicalJson.normalizeScript(content);
         String contentHash = signingService.sha256Hex(normalized);
 
-        Map<String, Object> metadata = Map.of("routeMapping", List.of());
+        Map<String, Object> metadata = validMetadata();
         String metadataHash = signingService.hashMetadata(metadata);
         Map<String, Object> policy = Map.of();
 
         PackageManifest manifest = new PackageManifest(
-                "test", environment, "1.0.0", "0.1.0",
+                "test", environment, "1.0.0", runtimeVersion,
                 "tester", Instant.now(), keyId,
                 List.of(new PackageManifest.ScriptEntry(
                         "1", "/api/test", "GET", "1.0.0",
@@ -160,6 +214,36 @@ class PackageVerificationServiceTest {
         byte[] signature = signingService.sign(signingInput, keyPair.getPrivate());
 
         return new PublishPackage(manifest, scripts, metadata, policy, signature);
+    }
+
+    /** 在合法包的 metadata 上做修改后重新签名。 */
+    private PublishPackage mutatePackage(java.util.function.Consumer<Map<String, Object>> mutator) {
+        PublishPackage base = buildValidPackage();
+        Map<String, Object> metadata = new LinkedHashMap<>(base.metadata());
+        mutator.accept(metadata);
+        PackageManifest m = base.manifest();
+        PackageManifest manifest = new PackageManifest(m.projectCode(), m.environment(), m.packageVersion(),
+                m.runtimeVersion(), m.publishedBy(), m.publishedAt(), m.keyId(), m.scripts(),
+                signingService.hashMetadata(metadata), m.policyHash(), m.signAlg(), m.signature());
+        byte[] signingInput = signingService.buildSigningInput(manifest, metadata, base.scripts());
+        byte[] signature = signingService.sign(signingInput, keyPair.getPrivate());
+        return new PublishPackage(manifest, base.scripts(), metadata, base.policy(), signature);
+    }
+
+    /** 改脚本条目的风险等级后重新签名。 */
+    private PublishPackage rebuildPackageWithRiskLevel(String riskLevel) {
+        PublishPackage base = buildValidPackage();
+        PackageManifest m = base.manifest();
+        List<PackageManifest.ScriptEntry> entries = m.scripts().stream()
+                .map(e -> new PackageManifest.ScriptEntry(e.scriptId(), e.path(), e.method(), e.version(),
+                        e.scenario(), riskLevel, e.contentHash(), e.metadataHash()))
+                .toList();
+        PackageManifest manifest = new PackageManifest(m.projectCode(), m.environment(), m.packageVersion(),
+                m.runtimeVersion(), m.publishedBy(), m.publishedAt(), m.keyId(), entries,
+                m.metadataHash(), m.policyHash(), m.signAlg(), m.signature());
+        byte[] signingInput = signingService.buildSigningInput(manifest, base.metadata(), base.scripts());
+        byte[] signature = signingService.sign(signingInput, keyPair.getPrivate());
+        return new PublishPackage(manifest, base.scripts(), base.metadata(), base.policy(), signature);
     }
 
     /**

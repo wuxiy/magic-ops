@@ -90,11 +90,14 @@ class QueryExecutionContractTest {
         byte[] normalized = CanonicalJson.normalizeScript(sql);
         String contentHash = signingService.sha256Hex(normalized);
 
-        Map<String, Object> metadata = Map.of(
-                "routeMapping", List.of(),
-                "datasourcePermissions", List.of(
-                        Map.of("datasource", "default", "tables", List.of())),
-                "scriptDatasource", Map.of(scriptId, "default"));
+        Map<String, Object> metadata = new java.util.LinkedHashMap<>();
+        metadata.put("routeMapping", List.of());
+        metadata.put("datasourcePermissions", List.of(
+                Map.of("datasource", "default", "tables", List.of())));
+        metadata.put("scriptDatasource", Map.of(scriptId, "default"));
+        metadata.put("httpTargetPermissions", List.of(Map.of("targetId", "none", "scopes", "adapter")));
+        metadata.put("keyRefPermissions", List.of(Map.of("keyId", "none")));
+        metadata.put("approvals", List.of(Map.of("scriptId", scriptId, "decision", "APPROVED")));
         String metadataHash = signingService.hashMetadata(metadata);
         Map<String, Object> policy = Map.of();
 

@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import top.cywu.magicops.console.entity.ApprovalEntity;
 import top.cywu.magicops.console.entity.ScriptEntity;
 import top.cywu.magicops.console.entity.ScriptVersionEntity;
+import top.cywu.magicops.console.repository.config.HttpTargetRepository;
+import top.cywu.magicops.console.repository.config.ProjectRepository;
 import top.cywu.magicops.console.repository.ApprovalRepository;
 import top.cywu.magicops.console.repository.ScriptRepository;
 import top.cywu.magicops.console.repository.ScriptVersionRepository;
@@ -44,6 +46,8 @@ class PackageBuildServiceTest {
     private SigningService signingService;
     private KeyProvider keyProvider;
     private PackageBuildService service;
+    private HttpTargetRepository httpTargetRepository;
+    private ProjectRepository projectRepository;
 
     @BeforeEach
     void setUp() {
@@ -52,8 +56,13 @@ class PackageBuildServiceTest {
         approvalRepository = mock(ApprovalRepository.class);
         signingService = new SigningService();
         keyProvider = new KeyProvider();
+        httpTargetRepository = mock(HttpTargetRepository.class);
+        projectRepository = mock(ProjectRepository.class);
+        when(projectRepository.findByCode("default")).thenReturn(java.util.Optional.empty());
+        when(httpTargetRepository.findByProjectId(org.mockito.ArgumentMatchers.any())).thenReturn(java.util.List.of());
         service = new PackageBuildService(scriptRepository, versionRepository,
-                approvalRepository, signingService, keyProvider, new SqlGuardService());
+                approvalRepository, signingService, keyProvider, new SqlGuardService(),
+                httpTargetRepository, projectRepository);
     }
 
     private ScriptEntity script(Long id, ScriptType type, String sql) {

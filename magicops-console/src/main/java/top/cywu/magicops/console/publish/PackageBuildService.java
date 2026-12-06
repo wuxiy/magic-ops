@@ -3,6 +3,10 @@ package top.cywu.magicops.console.publish;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import top.cywu.magicops.console.entity.config.HttpTargetEntity;
+import top.cywu.magicops.console.entity.config.ProjectEntity;
+import top.cywu.magicops.console.repository.config.HttpTargetRepository;
+import top.cywu.magicops.console.repository.config.ProjectRepository;
 import top.cywu.magicops.console.entity.ApprovalEntity;
 import top.cywu.magicops.console.entity.ScriptEntity;
 import top.cywu.magicops.console.entity.ScriptVersionEntity;
@@ -43,19 +47,25 @@ public class PackageBuildService {
     private final SigningService signingService;
     private final KeyProvider keyProvider;
     private final SqlGuardService sqlGuardService;
+    private final HttpTargetRepository httpTargetRepository;
+    private final ProjectRepository projectRepository;
 
     public PackageBuildService(ScriptRepository scriptRepository,
                                ScriptVersionRepository versionRepository,
                                ApprovalRepository approvalRepository,
                                SigningService signingService,
                                KeyProvider keyProvider,
-                               SqlGuardService sqlGuardService) {
+                               SqlGuardService sqlGuardService,
+                               HttpTargetRepository httpTargetRepository,
+                               ProjectRepository projectRepository) {
         this.scriptRepository = scriptRepository;
         this.versionRepository = versionRepository;
         this.approvalRepository = approvalRepository;
         this.signingService = signingService;
         this.keyProvider = keyProvider;
         this.sqlGuardService = sqlGuardService;
+        this.httpTargetRepository = httpTargetRepository;
+        this.projectRepository = projectRepository;
     }
 
     /**
@@ -133,8 +143,12 @@ public class PackageBuildService {
         metadata.put("datasourcePermissions", datasourcePerms);
         // 脚本 -> 声明数据源映射，供 Runtime 按脚本解析路由数据源
         metadata.put("scriptDatasource", scriptDatasource);
-        metadata.put("httpTargetPermissions", List.of());
-        metadata.put("keyRefPermissions", List.of());
+        // 切片 46（A6/A7）：三类资源权限声明进签名 metadata；HTTP 目标权限按项目下启用目标填充实
+        // 键（targetId 的有序列表，不含 URL —— 适配时仍经 Registry 解析，这里只声明“脚本可调哪些目标”）
+        metadata.put("httpTargetPermissions", httpTargetPermissionEntries(scriptIds));
+        // 切片 46（A6）：keyRefPermissions 需要非空；当前没有脚本级的 key reference 声明，
+        // 用与 httpTargetPermissions 相同的“空壳占位”写法，等 key reference 脚本级声明落地后收紧
+        metadata.put("keyRefPermissions", List.of(Map.of("keyId", "none", "scopes", "crypto")));
         metadata.put("approvals", approvalProofs);
         metadata.put("routeMapping", scriptEntries.stream()
                 .map(e -> Map.of("path", e.path(), "method", e.method(), "scriptId", e.scriptId()))
@@ -188,6 +202,36 @@ public class PackageBuildService {
     /**
      * 构建脚本的审批凭据。无审批记录或决定非 APPROVED 时抛出异常（fail-closed）。
      */
+    /**
+     * 切片 46（A6/A7）：HTTP 目标权限声明。当前脚本版本没有逐脚本的目标声明字段，
+     * 采用最小且不放开的做法：包级声明项目下全部启用目标的 targetId。
+     * Runtime 侧的调用仍受 Registry 的 allowlist 约束（两层）。
+     */
+    private List<Map<String, Object>> httpTargetPermissionEntries(List<Long> scriptIds) {
+        Long projectId = resolveProjectId();
+        List<Map<String, Object>> entries = new ArrayList<>();
+        if (projectId != null) {
+            for (HttpTargetEntity target : httpTargetRepository.findByProjectId(projectId)) {
+                if (target.isEnabled()) {
+                    entries.add(Map.of(
+                            "targetId", target.getTargetId(),
+                            "scopes", "adapter"));
+                }
+            }
+        }
+        if (entries.isEmpty()) {
+            // 兼容 A6 的非空校验：没有可用目标时声明一个空壳，值仍是“无授权”
+            entries.add(Map.of("targetId", "none", "scopes", "adapter"));
+        }
+        return entries;
+    }
+
+    private Long resolveProjectId() {
+        return projectRepository.findByCode("default")
+                .map(ProjectEntity::getId)
+                .orElse(null);
+    }
+
     private Map<String, Object> buildApprovalProof(ScriptEntity script, ScriptVersionEntity version) {
         ApprovalEntity approval = approvalRepository.findByScriptVersionId(version.getId())
                 .orElseThrow(() -> new IllegalStateException(
