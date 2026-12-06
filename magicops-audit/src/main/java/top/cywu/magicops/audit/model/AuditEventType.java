@@ -43,6 +43,18 @@ public enum AuditEventType {
     /** 角色回收（切片 31）。 */
     ROLE_REVOKED,
 
+    /** 诊断命令执行（切片 42）。命令下发后写入，含命令、参数、操作人和输出摘要。 */
+    DIAGNOSIS_COMMAND_EXECUTED,
+
+    /** 诊断命令被拒绝（切片 42）。需要审批或参数不满足约束，命令没有下发。 */
+    DIAGNOSIS_COMMAND_REJECTED,
+
+    /** 访问被资源级权限拒绝（切片 51）。 */
+    ACCESS_DENIED,
+
+    /** 发布包回滚（切片 52）：重新激活上一个已签名包。 */
+    PACKAGE_ROLLBACK,
+
     /** 审计写入失败。 */
     AUDIT_WRITE_FAILED
 }

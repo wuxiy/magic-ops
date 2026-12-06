@@ -38,6 +38,7 @@ public final class Permissions {
     // ---- 诊断 ----
     public static final String DIAGNOSIS_SESSION_CREATE = "diagnosis:session:create";
     public static final String DIAGNOSIS_TEMPLATE_MANAGE = "diagnosis:template:manage";
+    public static final String DIAGNOSIS_AUDIT_READ = "diagnosis:audit:read";
 
     // ---- 管理 ----
     public static final String USER_MANAGE = "user:manage";

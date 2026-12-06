@@ -7,13 +7,11 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import top.cywu.magicops.diagnosis.model.CommandResult;
 import top.cywu.magicops.diagnosis.model.CommandTemplate;
 import top.cywu.magicops.diagnosis.model.DiagnosisSession;
-import top.cywu.magicops.diagnosis.service.CommandTemplateRegistry;
-import top.cywu.magicops.diagnosis.service.OutputMaskingService;
+import top.cywu.magicops.diagnosis.service.DiagnosisCommandExecutor;
 import top.cywu.magicops.diagnosis.service.SessionManager;
-import top.cywu.magicops.diagnosis.service.TunnelClient;
-import top.cywu.magicops.diagnosis.service.TunnelResult;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -21,7 +19,8 @@ import java.util.Map;
 /**
  * 诊断中心 WebSocket 消息处理器。
  *
- * <p>客户端通过 WebSocket 连接后发送文本命令，服务端解析命令模板、模拟执行并返回输出。
+ * <p>客户端通过 WebSocket 连接后发送文本命令，服务端解析命令模板、下发并流式返回脱敏后的输出。
+ * 校验、脱敏与审计都在 {@link DiagnosisCommandExecutor} 里，与 REST 通道一致。
  *
  * <p>消息协议（纯文本）：
  * <pre>
@@ -31,7 +30,7 @@ import java.util.Map;
  *
  * <p>示例：
  * <pre>
- *   > thread-top10 count=5
+ *   &gt; thread-top10 count=5
  *   &lt; [thread-top10] Resolved: thread -n 5
  *   &lt; (模拟) Arthas 输出: ...
  * </pre>
@@ -42,18 +41,11 @@ public class DiagnosisWebSocketHandler extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(DiagnosisWebSocketHandler.class);
 
     private final SessionManager sessionManager;
-    private final CommandTemplateRegistry templateRegistry;
-    private final OutputMaskingService maskingService;
-    private final TunnelClient tunnelClient;
+    private final DiagnosisCommandExecutor executor;
 
-    public DiagnosisWebSocketHandler(SessionManager sessionManager,
-                                     CommandTemplateRegistry templateRegistry,
-                                     OutputMaskingService maskingService,
-                                     TunnelClient tunnelClient) {
+    public DiagnosisWebSocketHandler(SessionManager sessionManager, DiagnosisCommandExecutor executor) {
         this.sessionManager = sessionManager;
-        this.templateRegistry = templateRegistry;
-        this.maskingService = maskingService;
-        this.tunnelClient = tunnelClient;
+        this.executor = executor;
     }
 
     @Override
@@ -83,6 +75,15 @@ public class DiagnosisWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
+        // 只允许创建会话的用户连入：命令审计的 operator 与会话的操作人保持一致
+        String operator = getOperator(session);
+        if (operator == null || !operator.equals(ds.operator())) {
+            log.warn("ws_connected_forbidden diagnosisSessionId={} operator={}", sessionId, operator);
+            session.sendMessage(new TextMessage("ERROR: 只能在本人的诊断会话中执行命令"));
+            session.close(CloseStatus.POLICY_VIOLATION);
+            return;
+        }
+
         log.info("ws_connected wsSessionId={} diagnosisSessionId={} target={}:{}",
                 session.getId(), sessionId, ds.targetHost(), ds.targetPort());
         session.sendMessage(new TextMessage("已连接到诊断会话 " + sessionId
@@ -98,61 +99,47 @@ public class DiagnosisWebSocketHandler extends TextWebSocketHandler {
         }
 
         Long sessionId = getDiagnosisSessionId(session);
+        String operator = getOperator(session);
         log.debug("ws_message wsSessionId={} diagnosisSessionId={} payload={}", session.getId(), sessionId, payload);
 
+        if (sessionId == null || operator == null) {
+            session.sendMessage(new TextMessage("ERROR: 无法识别诊断会话或操作人，请重新建立连接"));
+            return;
+        }
+
         try {
-            // 解析命令：第一段是模板名，后面是 key=value 参数
             ParsedCommand parsed = parseCommand(payload.trim());
 
-            // 查找模板
-            var templateOpt = templateRegistry.findByName(parsed.templateName);
-            if (templateOpt.isEmpty()) {
-                session.sendMessage(new TextMessage("ERROR: 未知命令模板: " + parsed.templateName));
-                return;
-            }
-
-            CommandTemplate template = templateOpt.get();
-
-            // 检查审批要求
-            if (template.requiresApproval()) {
-                session.sendMessage(new TextMessage("REJECTED: 命令 [" + template.name()
-                        + "] 风险等级=" + template.riskLevel() + "，需要额外审批"));
-                return;
-            }
-
-            // 解析命令参数
-            String resolvedCommand = templateRegistry.resolve(template.id(), parsed.parameters);
-
-            // 解析目标 Agent（经 Tunnel Server 路由）
-            String agentId = sessionManager.getSession(sessionId)
-                    .map(DiagnosisSession::agentId)
-                    .orElse(null);
-
-            // 先发送命令头，随后流式回传 Arthas 输出
-            session.sendMessage(new TextMessage("[" + template.name() + "] Resolved: " + resolvedCommand));
-
-            TunnelResult result = tunnelClient.execute(agentId, resolvedCommand, frame -> {
-                try {
-                    String masked = maskingService.mask(frame);
-                    synchronized (session) {
-                        if (session.isOpen()) {
-                            session.sendMessage(new TextMessage(masked));
+            CommandResult result = executor.executeByName(operator, sessionId, parsed.templateName(),
+                    parsed.parameters(), new DiagnosisCommandExecutor.Listener() {
+                        @Override
+                        public void onResolved(CommandTemplate template,
+                                               String resolvedCommand) {
+                            send(session, "[" + template.name() + "] Resolved: " + resolvedCommand);
                         }
-                    }
-                } catch (Exception e) {
-                    log.warn("ws_stream_output_failed wsSessionId={}", session.getId(), e);
-                }
-            });
 
-            if (!result.success()) {
-                session.sendMessage(new TextMessage("ERROR: 命令执行失败: " + result.message()));
+                        @Override
+                        public void onFrame(String maskedFrame) {
+                            send(session, maskedFrame);
+                        }
+                    });
+
+            switch (result) {
+                case CommandResult.Executed executed -> {
+                    if (!executed.success()) {
+                        send(session, "ERROR: 命令执行失败: " + executed.message());
+                    }
+                }
+                case CommandResult.Rejected rejected -> send(session, "REJECTED: 命令 [" + rejected.template().name()
+                        + "] 风险等级=" + rejected.template().riskLevel() + "，需要额外审批");
+                case CommandResult.Refused refused -> send(session, "ERROR: " + refused.error());
             }
 
         } catch (IllegalArgumentException e) {
-            session.sendMessage(new TextMessage("ERROR: " + e.getMessage()));
+            send(session, "ERROR: " + e.getMessage());
         } catch (Exception e) {
             log.error("ws_execution_error wsSessionId={}", session.getId(), e);
-            session.sendMessage(new TextMessage("ERROR: 命令执行异常: " + e.getMessage()));
+            send(session, "ERROR: 命令执行异常: " + e.getMessage());
         }
     }
 
@@ -177,6 +164,25 @@ public class DiagnosisWebSocketHandler extends TextWebSocketHandler {
     private Long getDiagnosisSessionId(WebSocketSession session) {
         Object value = session.getAttributes().get(DiagnosisHandshakeInterceptor.ATTR_SESSION_ID);
         return value instanceof Long ? (Long) value : null;
+    }
+
+    /** 握手时记下的登录用户名。 */
+    private String getOperator(WebSocketSession session) {
+        Object value = session.getAttributes().get(DiagnosisHandshakeInterceptor.ATTR_OPERATOR);
+        return value instanceof String ? (String) value : null;
+    }
+
+    /** 逐帧输出。真实 Tunnel 可能从容器线程回调，发送需要与连接关闭互斥。 */
+    private static void send(WebSocketSession session, String text) {
+        try {
+            synchronized (session) {
+                if (session.isOpen()) {
+                    session.sendMessage(new TextMessage(text));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("ws_send_failed wsSessionId={}", session.getId(), e);
+        }
     }
 
     /**

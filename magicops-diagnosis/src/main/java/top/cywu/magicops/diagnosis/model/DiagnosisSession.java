@@ -7,6 +7,9 @@ import java.time.Instant;
  *
  * <p>{@code agentId} 为目标 JVM 上 Arthas Agent 在 Tunnel Server 注册的标识，
  * TunnelClient 据此经 Tunnel Server 路由到目标 Agent。
+ *
+ * <p>{@code operator} 是创建会话的登录用户名（切片 42 起不再接受请求体自报的用户 ID），
+ * 命令只能由本人在自己的会话里执行。
  */
 public record DiagnosisSession(
         Long id,
@@ -14,7 +17,7 @@ public record DiagnosisSession(
         String targetHost,
         int targetPort,
         String agentId,
-        Long operatorId,
+        String operator,
         SessionStatus status,
         Instant createdAt,
         Instant closedAt,
