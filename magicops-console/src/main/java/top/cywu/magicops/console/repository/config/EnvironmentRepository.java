@@ -10,4 +10,6 @@ public interface EnvironmentRepository extends JpaRepository<EnvironmentEntity, 
     List<EnvironmentEntity> findByProjectId(Long projectId);
 
     List<EnvironmentEntity> findByProjectIdAndEnabled(Long projectId, boolean enabled);
+
+    boolean existsByProjectIdAndName(Long projectId, String name);
 }
