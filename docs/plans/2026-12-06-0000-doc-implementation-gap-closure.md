@@ -2,7 +2,7 @@
 
 ## 状态
 
-已关闭（2026-12-06 用户复核）。除 B3、B6、C4、D3 外已实施并验证；这四项不在本计划内关闭，待用户决策，backlog 里有对应的工作项。
+已关闭（2026-12-06 用户复核）。除 B3、B6、C4、D3 外已实施并验证；这四项不在本计划内关闭，用户同日决定都暂不实现，理由记在 backlog 对应的工作项里。
 
 ## 人工确认
 
@@ -36,17 +36,17 @@
 | A8 | 回滚是一次已签名发布动作（回滚端点） | `release-and-runtime.md`、`flow-overview.md` | 已实施（切片 52） |
 | B1 | 诊断命令执行写审计 | `diagnosis-design.md`、Arthas 需求 | 已实施（切片 42） |
 | B2 | 诊断审计查询，权限码 `diagnosis:audit:read` | 同上 | 已实施（切片 42） |
-| B3 | 风险分级控制：MEDIUM 限频，HIGH 需审批，CRITICAL 多人审批、默认拒绝；权限码 `diagnosis:command:approve` | `diagnosis-design.md` | 待实现 |
+| B3 | 风险分级控制：MEDIUM 限频，HIGH 需审批，CRITICAL 多人审批、默认拒绝；权限码 `diagnosis:command:approve` | `diagnosis-design.md` | 暂不实现（2026-12-06 用户决定） |
 | B4 | 诊断输出脱敏：堆栈里的类名、包名可配置遮蔽 | `diagnosis-design.md` | 已实施（切片 45） |
 | B5 | 会话超时自动关闭（默认 30 分钟） | Arthas 需求 | 已实施（切片 42）；“会话结束后输出归档”依赖诊断持久化，未做 |
-| B6 | 诊断报告生成与导出，命令模板版本管理 | Arthas 需求 | 待产品决定：验收标准没有覆盖，导出格式未定 |
+| B6 | 诊断报告生成与导出，命令模板版本管理 | Arthas 需求 | 暂缓（2026-12-06 用户决定）：验收标准没有覆盖，导出格式未定，依赖诊断持久化 |
 | C1 | 脱敏：医保卡号、就诊卡号、患者姓名、地址 | `security-and-governance.md` | 已实施（切片 45） |
 | C2 | 查询执行审计补调用方、请求 IP、内容 hash | 第一阶段需求 | 已实施（切片 45，动态查询） |
 | C3 | 审计导出 | `audit` 模块职责、Arthas 需求 | 已实施（切片 47，CSV；PDF/HTML 待格式决定） |
-| C4 | 审计留存管理 | `roles-and-permissions.md`、Arthas 需求“保留 180 天” | 待产品决定：自动删除审计记录的风险需要人定 |
+| C4 | 审计留存管理 | `roles-and-permissions.md`、Arthas 需求“保留 180 天” | 不做自动删除（2026-12-06 用户决定）：容量成为问题时只做归档 |
 | D1 | 资源级权限（`@ResourcePermission`）落地 | `roles-and-permissions.md`、`security-and-governance.md` | 已实施（切片 51，数据源按项目隔离） |
 | D2 | 项目、环境管理 API | `roles-and-permissions.md`、`app-overview.md`、`domain-glossary.md` | 已实施（切片 43，不含成员管理和删除） |
-| D3 | SQL Guard 策略管理 | `roles-and-permissions.md` | 待产品决定：运行时可改策略等于放开一个高危及面 |
+| D3 | SQL Guard 策略管理 | `roles-and-permissions.md` | 不做（2026-12-06 用户决定）：运行时可改策略等于放开一个高危及面 |
 | E1 | Runtime 容器不再持有签名私钥 | ADR 0001、`domain-glossary.md` | 已实施（切片 44） |
 | E2 | 防重放 helper | `magicops-crypto` 的 `package-info.java` | 已实施（切片 49，接口适配场景） |
 | E3 | RSA | `security-and-governance.md` | 已实施（切片 50，RSA-OAEP） |
@@ -167,7 +167,7 @@
 
 来源与取舍：
 
-- 导出格式选 CSV（UTF-8）：审计记录已经是表格形态，CSV 对人工复核和二次分析都够用，不引入新的渲染依赖。Arthas 需求里写的是“报告可导出为 PDF/HTML”，那是诊断报告（会话摘要 + 命令历史 + 关键发现）的导出，不是审计记录导出，两者分开；诊断报告依赖诊断持久化（B6，待产品决定）。
+- 导出格式选 CSV（UTF-8）：审计记录已经是表格形态，CSV 对人工复核和二次分析都够用，不引入新的渲染依赖。Arthas 需求里写的是“报告可导出为 PDF/HTML”，那是诊断报告（会话摘要 + 命令历史 + 关键发现）的导出，不是审计记录导出，两者分开；诊断报告依赖诊断持久化（B6，2026-12-06 用户决定暂缓）。
 - 权限用既有权限码 `audit:export`（安全审计员、审批人员、平台管理员持有），不新加权限。诊断审计的隔离口径与查询一致：没有 `diagnosis:audit:read` 的导出者拿不到诊断审计。
 - 单次导出限 10 万行：导出是人工复核通道，不是数据备份通道。按时间范围导出，字段全部转义（引号包裹、内部引号翻倍）。
 - 诊断报告导出（PDF/HTML）没有做：验收标准只写了格式方向，且依赖 B6。

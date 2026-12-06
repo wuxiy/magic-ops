@@ -23,10 +23,10 @@
 | 待定 | 回滚只能靠重新推送，没有回滚端点 | TBD | `docs/architecture/release-and-runtime.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done | plan-first | none | 2026-12-06 |
 | 待定 | 编排把签名私钥交给了 Runtime，Runtime 也要求私钥才能启动 | TBD | `docs/architecture/decisions/0001-first-stage-scope-and-runtime-release.md` | `docs/plans/2026-12-06-0000-doc-implementation-gap-closure.md` | done | plan-first | none | 2026-12-06 |
 | P2 | `HttpClientService` 补齐重试 / 熔断与 authConfig 注入 | TBD | `docs/architecture/module-boundaries.md` | TBD | needs-requirement | plan-first | none | 2026-12-05 |
-| P2 | 可配置多级审批；诊断高危命令走审批流（权限码 `diagnosis:command:approve`；MEDIUM 限频，HIGH 需审批，CRITICAL 多人审批、默认拒绝） | TBD | `docs/architecture/security-and-governance.md` | TBD | needs-requirement | ask-first | none | 2026-12-06 |
-| 待定 | 诊断报告生成与导出（PDF/HTML）、命令模板版本管理 | TBD | `docs/architecture/security-and-governance.md` | TBD | needs-requirement | ask-first | 待产品决定：导出格式未定，依赖诊断持久化 | 2026-12-06 |
-| 待定 | 审计留存管理（原 Arthas 需求写的是审计记录保留 180 天） | TBD | `docs/architecture/security-and-governance.md` | TBD | needs-requirement | ask-first | 待产品决定：自动删除审计记录的风险需要人定 | 2026-12-06 |
-| 待定 | SQL Guard 策略管理 | TBD | `docs/architecture/security-and-governance.md` | TBD | needs-requirement | ask-first | 待产品决定：运行时可改策略等于放开一个高危及面 | 2026-12-06 |
+| P2 | 可配置多级审批；诊断高危命令走审批流（权限码 `diagnosis:command:approve`；MEDIUM 限频，HIGH 需审批，CRITICAL 多人审批、默认拒绝） | TBD | `docs/architecture/security-and-governance.md` | TBD | idea | ask-first | 用户 2026-12-06 决定暂不实现：需要审批的命令保持一律拒绝，等“真实 Tunnel 联调与诊断持久化”立项时再议 | 2026-12-06 |
+| 待定 | 诊断报告生成与导出（PDF/HTML）、命令模板版本管理 | TBD | `docs/architecture/security-and-governance.md` | TBD | idea | ask-first | 用户 2026-12-06 决定暂缓：依赖诊断持久化，导出格式未定 | 2026-12-06 |
+| 待定 | 审计留存管理（原 Arthas 需求写的是审计记录保留 180 天） | TBD | `docs/architecture/security-and-governance.md` | TBD | idea | ask-first | 用户 2026-12-06 决定不做自动删除；容量成为问题时只做归档 | 2026-12-06 |
+| 待定 | SQL Guard 策略管理 | TBD | `docs/architecture/security-and-governance.md` | TBD | idea | ask-first | 用户 2026-12-06 决定不做：策略继续随发布包走，需要时最多做只读查看 | 2026-12-06 |
 | P2 | 多实例限流与会话状态外置（Redis） | TBD | TBD | TBD | idea | plan-first | 仅多实例部署时需要 | 2026-12-05 |
 | P0 | 搭建 MagicOps 单仓库 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/architecture/system-baseline.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | done | plan-first | none | 2026-12-05 |
 | P0 | 定义脚本生命周期模型 | `docs/requirements/2026-07-09-0000-first-stage-platform-foundation.md` | `docs/design/flow-overview.md` | `docs/plans/2026-07-09-0000-first-stage-implementation-plan.md` | done | plan-first | none | 2026-12-05 |
