@@ -60,3 +60,34 @@ jobs:
           GITLEAKS_ENABLE_COMMENTS: "false"
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
           GITLEAKS_ENABLE_SUMMARY: "false"
+
+  # 仓库约定与变更留痕闸门：文档引用的路径和测试示例必须存在，Java 包布局符合约定；命中计划触发条件或改了源码的变更，
+  # 同一批里必须有计划或日记。按本次 push 或 PR 的变更范围判定，检查脚本的自测也在这里跑。
+  docs:
+    name: Repo conventions & change trace
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        # v4，固定到提交哈希
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - name: Check repo conventions
+        run: python3 scripts/check_repo.py
+
+      - name: Check change trace
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          python3 scripts/check_change_trace.py --self-test
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            python3 scripts/check_change_trace.py --base "$PR_BASE" --head "$PR_HEAD"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            python3 scripts/check_change_trace.py --base "$PUSH_BEFORE" --head "$GITHUB_SHA"
+          else
+            echo "手动运行或新建分支：没有可比较的变更范围，只跑了自测"
+          fi
